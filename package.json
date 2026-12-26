@@ -1,0 +1,40 @@
+{
+  "name": "stash-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/after-build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "budget": "node scripts/budget.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run budget && npm run e2e",
+    "launch-check": "node scripts/launch-check.mjs",
+    "shots": "node scripts/shots.mjs",
+    "og": "node scripts/og.mjs",
+    "sprite": "node scripts/sprite.mjs"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@phosphor-icons/core": "^2.1.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "sharp": "^0.35.6",
+    "simple-icons": "^16.41.0",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  }
+}

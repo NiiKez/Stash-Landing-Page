@@ -1,0 +1,17 @@
+/* z-index 0, or the second sheet of paper slides under the page */
+.next { position: relative; z-index: 0; padding: 0 var(--g) clamp(80px, 13vh, 140px); }
+.card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 48px; min-height: min(78svh, 820px);
+  padding: clamp(24px, 3.8vw, 60px) clamp(22px, 4vw, 60px) clamp(22px, 2.8vw, 42px);
+}
+.card h2 { text-wrap: pretty; }
+.first { color: var(--hint); }
+.last { white-space: nowrap; }
+.end { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.end p { color: var(--text2); }
+
+@media (max-aspect-ratio: 1/1), (max-width: 600px) { .card { min-height: 54svh; } }
+@media (max-width: 600px) {
+  .card { min-height: 62svh; }
+  .end { flex-direction: column-reverse; align-items: flex-start; }
+}

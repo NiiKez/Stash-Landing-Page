@@ -1,0 +1,2 @@
+/* The voice and photo scenes are black in both modes. The focus ring takes `--ink`, so it is set once more. */
+.black { --ink: var(--black-ring); color-scheme: dark; background: var(--black); color: #FFFFFF; }

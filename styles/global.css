@@ -1,0 +1,81 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--canvas); scroll-padding-top: 24px; }
+body {
+  margin: 0; background: var(--canvas); color: var(--ink); overflow-x: clip;
+  font: 400 var(--fs-body)/1.5 var(--latin-ext), var(--latin), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
+p { text-wrap: pretty; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 12px; }
+
+/* For screen readers only */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The picture for light and the one for dark. Both are in the HTML, CSS shows one. */
+.l.l { display: var(--l); }
+.d.d { display: var(--d); }
+/* What needs JavaScript isn't shown without it. The head script sets `js` on <html>. */
+html:not(.js) .needs-js { display: none !important; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Type styles. Use these classes; a module only adds colour, width and margins. */
+.t-saved    { font-size: var(--fs-saved);    line-height: .86; letter-spacing: -.05em;  font-weight: 600; margin-left: -.05em; }
+.t-legal    { font-size: var(--fs-legal);    line-height: .88; letter-spacing: -.052em; font-weight: 600; margin-left: -.05em; }
+.t-filter   { font-size: var(--fs-filter);   line-height: 1.12; letter-spacing: -.05em; font-weight: 600; margin-left: -.05em; }
+.t-next     { font-size: var(--fs-next);     line-height: .98; letter-spacing: -.045em; font-weight: 600; }
+.t-voice    { font-size: var(--fs-voice);    line-height: .92; letter-spacing: -.045em; font-weight: 600; }
+.t-idea     { font-size: var(--fs-idea);     line-height: 1.06; letter-spacing: -.036em; font-weight: 600; }
+.t-h2       { font-size: var(--fs-h2);       line-height: 1; letter-spacing: -.036em; font-weight: 600; }
+.t-napkin   { font-size: var(--fs-napkin);   line-height: 1; letter-spacing: -.036em; font-weight: 600; }
+.t-project  { font-size: var(--fs-project-s); line-height: 1; letter-spacing: -.036em; font-weight: 600; }
+.t-handover { font-size: var(--fs-handover); line-height: 1; letter-spacing: -.036em; font-weight: 600; }
+.t-pane     { font-size: var(--fs-pane);     line-height: 1.02; letter-spacing: -.036em; font-weight: 600; }
+.t-which    { font-size: var(--fs-which);    line-height: 1.06; letter-spacing: -.03em; font-weight: 600; }
+.t-spoken   { font-size: var(--fs-spoken);   line-height: 1.2; letter-spacing: -.03em; font-weight: 600; }
+.t-fact     { font-size: var(--fs-fact);     line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
+.t-sheet    { font-size: var(--fs-sheet);    line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
+.t-h1       { font-size: var(--fs-h1);       line-height: 1.14; letter-spacing: -.024em; font-weight: 600; }
+.t-lead-big { font-size: var(--fs-lead-big); line-height: 1.32; letter-spacing: -.012em; }
+.t-lead     { font-size: var(--fs-lead);     line-height: 1.4; }
+.t-reading  { font-size: var(--fs-reading);  line-height: 1.62; }
+.t-subhead  { font-size: var(--fs-subhead);  line-height: 1.3; letter-spacing: -.016em; font-weight: 600; }
+.t-tab      { font-size: var(--fs-tab);      line-height: 1.5; letter-spacing: -.018em; font-weight: 600; }
+.t-count    { font-size: var(--fs-count);    line-height: 1; font-variant-numeric: tabular-nums; }
+.t-small    { font-size: var(--fs-small);    line-height: 1.4; }
+@media (max-width: 600px) {
+  .t-filter { letter-spacing: -.03em; margin-left: 0; }
+  .t-h2, .t-napkin, .t-handover { letter-spacing: -.034em; }
+  .t-pane { line-height: 1.08; }
+}
+
+/* A sheet of paper with a second one behind it: the Capture card and the last card, only those two.
+   The parent needs `z-index: 0; position: relative`, or the second sheet slides under the page. */
+.paper-behind { position: relative; background: var(--card-bg); border-radius: var(--r-hero); box-shadow: var(--e2); }
+.paper-behind::before {
+  content: ""; position: absolute; z-index: -1; left: 3.2%; right: 3.2%; bottom: -16px; height: 120px;
+  background: var(--behind); border-radius: 0 0 var(--r-behind) var(--r-behind); box-shadow: var(--e2x);
+}
+
+/* The caret of the Capture card and the last card. It blinks only inside .awake, and rests otherwise. */
+.caret { display: inline-block; width: max(2px, .045em); height: .98em; border-radius: 2px; background: currentColor; vertical-align: -.13em; margin-left: .05em; }
+@media (prefers-reduced-motion: no-preference) { .run .awake .caret { animation: blink 1.1s steps(1) infinite; } }
+@keyframes blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* `none`, not a very short time: a script that sets a size and reads it back has to see the new one */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Windows' contrast themes take away shadows and paint every background in one colour. So buttons get an edge, a thicker one when they are
+   chosen. What is only drawn with a background, like a bar that fills, gets a colour of the theme in its own module. */
+@media (forced-colors: active) {
+  button, [role="status"] { border: 1px solid ButtonText; }
+  button[aria-pressed="true"] { border-width: 3px; }
+  .caret { background: CanvasText; }
+}

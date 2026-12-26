@@ -1,0 +1,214 @@
+import { expect, test, type Page } from '@playwright/test';
+import { EXAMPLES } from '@/content/examples';
+import { CAPTURE, EXPORT, PARTS, PLAN, SAVED, VOICE } from '@/content/landing';
+import { MVP } from '@/content/project';
+import { FOOT } from '@/content/site';
+import { button, field, goTo, inView, isPinned, running, save, saved, sideways, SIZES, watch } from './site';
+
+/* The landing page in motion. Positions are counted in windows from the top. */
+test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: SIZES.wide });
+
+const IDEA = 'Tells my neighbours when the soup is ready.';
+const STOPS = [2.45, 2.9, 3.55, 4.2, 4.8, 5.4];
+const screens = (page: Page) => page.evaluate(() => scrollY / innerHeight);
+const stillWords = 'Show this page without animation';
+const tab = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).or(button(page, name));
+const part = (page: Page, i: number) => page.getByRole('heading', { level: 3, name: i === 5 ? PLAN.h3 : PARTS[i].h3 });
+
+for (const size of ['wide', 'phone'] as const) {
+  test(`${size}: Enter, View, the parts and the way back`, async ({ page }) => {
+    const { wrong } = watch(page);
+    await page.setViewportSize(SIZES[size]);
+    await page.goto('/');
+    await running(page);
+    await field(page).fill(IDEA);
+    await field(page).press('Enter');
+    await expect(saved(page)).toBeFocused();
+    await expect.poll(() => inView(saved(page))).toBe(true);
+    expect(await screens(page)).toBeCloseTo(1.14, 1);
+    await expect(page.locator('[data-slot]')).toContainText(IDEA);
+
+    await button(page.getByRole('status').filter({ hasText: SAVED.toast }), SAVED.view).click();
+    await expect.poll(() => screens(page)).toBeCloseTo(2.45, 1);
+    const name = page.getByRole('heading', { level: 2, name: IDEA });
+    await expect(name).toBeFocused();
+    await expect.poll(() => inView(name)).toBe(true);
+    await expect.poll(() => inView(part(page, 0))).toBe(true);
+
+    for (const [i, at] of STOPS.entries()) {
+      await goTo(page, at);
+      await expect.poll(() => inView(part(page, i)), `part ${i + 1}`).toBe(true);
+      await expect(page.getByRole('heading', { level: 3 }), 'only the open part can be reached').toHaveCount(1);
+      await expect(page.locator('[aria-current="step"]')).toHaveText(new RegExp(`^${PARTS[i % 5].tab}`));
+      expect(await sideways(page)).toEqual([]);
+    }
+    await goTo(page, 1.15);
+    await expect.poll(() => inView(saved(page))).toBe(true);
+    await goTo(page, 0);
+    await expect.poll(() => inView(save(page))).toBe(true);
+    await expect(field(page)).toHaveValue(IDEA);
+    expect(wrong).toEqual([]);
+  });
+}
+
+test('a tab leads to its part, where a feature can be ticked', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await goTo(page, 2.45);
+  await tab(page, 'Features').click();
+  await expect.poll(() => screens(page)).toBeCloseTo(4.97, 1);
+  await expect.poll(() => inView(part(page, 4))).toBe(true);
+  await page.getByRole('button', { name: MVP[2].text }).click();
+  await expect(page.getByText('2 of 4 done', { exact: true }).first()).toBeVisible();
+  await goTo(page, 5.4);
+  await expect.poll(() => inView(page.getByText('2 of 4 done', { exact: true }).last())).toBe(true);
+});
+
+test('new words count without Save, too', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await field(page).fill(IDEA);
+  await goTo(page, 2.45);
+  await expect.poll(() => inView(page.getByRole('heading', { level: 2, name: IDEA }))).toBe(true);
+  await expect(page.getByLabel(EXPORT.paper)).toContainText(`# ${IDEA}`);
+});
+
+test('the App Store badge never moves or fades, it is simply gone', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  const badge = page.getByRole('link', { name: CAPTURE.badge });
+  const place = await badge.boundingBox();
+  for (const at of [0.05, 0.1, 0.15]) {
+    await goTo(page, at);
+    expect(await badge.boundingBox()).toEqual(place);
+    expect(await inView(badge)).toBe(true);
+  }
+  await goTo(page, 0.2);
+  await expect(badge).toBeHidden();
+});
+
+test('someone who comes back in the middle sees the scene for that place', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await goTo(page, 3.55);
+  await page.reload();
+  await expect.poll(() => screens(page)).toBeCloseTo(3.55, 1);
+  await expect.poll(() => inView(part(page, 2))).toBe(true);
+});
+
+test('“Show this page without animation” takes the journey away', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const link = button(page, stillWords).or(page.getByRole('link', { name: stillWords }));
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => isPinned(page)).toBe(false);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  for (let i = 0; i < 6; i++) await expect(part(page, i)).toBeVisible();
+  await expect(page.getByText(VOICE.gotIt, { exact: true }), 'the voice demo rests, too').toBeVisible();
+
+  // The same choice in the footer, and back again
+  await page.getByText(FOOT.moving, { exact: true }).click();
+  await expect.poll(() => isPinned(page)).toBe(true);
+  await page.getByText(FOOT.still, { exact: true }).click();
+  await expect.poll(() => isPinned(page)).toBe(false);
+});
+
+test('“reduce motion” switched on while someone reads stops the journey', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await goTo(page, 3.55);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => isPinned(page)).toBe(false);
+  await expect(part(page, 2), 'still at the same part').toBeInViewport();
+});
+
+for (const size of ['wide', 'phone'] as const) {
+  test(`${size}: the Tab key never lands on something nobody can see`, async ({ page }) => {
+    await page.setViewportSize(SIZES[size]);
+    await page.goto('/');
+    await running(page);
+    const stops: string[] = [];
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(60);
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        if (!el || el === document.body) return null;
+        const box = el.getBoundingClientRect();
+        const name = `${el.tagName.toLowerCase()} “${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}”`;
+        const seen = el.checkVisibility({ visibilityProperty: true }) && !el.closest('[inert], [aria-hidden="true"]') && box.width > 1 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+        return { name, seen };
+      });
+      if (!stop) break;
+      stops.push(stop.name);
+      expect.soft(stop.seen, stop.name).toBe(true);
+    }
+    expect(stops.join(' '), 'and it reaches the end of the page').toContain('Impressum');
+    expect(stops.join(' ')).toContain(EXPORT.button);
+  });
+}
+
+test('the mic leads to the voice demo, with the focus on Stop', async ({ page }) => {
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => { throw new Error('asked for the microphone'); }; });
+  const { wrong } = watch(page);
+  await page.goto('/');
+  await running(page);
+  await page.getByRole('link', { name: CAPTURE.mic }).or(button(page, CAPTURE.mic)).click();
+  await expect(button(page, VOICE.stop)).toBeFocused();
+  await expect(page.getByRole('heading', { name: VOICE.h2 })).toBeInViewport();
+  await expect(page.getByText(VOICE.listening, { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(button(page, VOICE.play)).toBeFocused();
+  expect(wrong).toEqual([]);
+});
+
+test('the examples type themselves, and Save takes the whole sentence', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await running(page);
+  const seen = () => field(page).locator('..').getByRole('paragraph', { includeHidden: true }).innerText();
+  expect(await seen()).toBe(EXAMPLES[0]);
+  await expect.poll(async () => {
+    await page.clock.runFor(200);
+    const text = await seen();
+    return text.length > 3 && text.length < 20 && EXAMPLES[1].startsWith(text);
+  }, { message: 'the next one is half typed', intervals: [0] }).toBe(true);
+  await save(page).click();
+  await page.clock.runFor(4_000);
+  await expect(page.getByLabel(EXPORT.paper)).toContainText(`# ${EXAMPLES[1]}`);
+});
+
+test('the toast waits for whoever wants to press View', async ({ page }) => {
+  await page.goto('/');
+  await running(page);
+  await save(page).click();
+  const toast = page.getByRole('status').filter({ hasText: SAVED.toast });
+  await expect(toast).toBeVisible();
+  await button(toast, SAVED.view).hover();
+  await page.waitForTimeout(5500);
+  await expect(toast).toBeVisible();
+  await page.mouse.move(10, 600);
+  await expect(toast).toBeHidden();
+});
+
+test('nothing moves forever', async ({ page }) => {
+  const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && (a.effect as KeyframeEffect).target?.checkVisibility()).length);
+  await page.clock.install();
+  await page.goto('/');
+  await running(page);
+  await page.clock.runFor(45_000);
+  await expect.poll(moving, 'examples, caret and ring have come to rest').toBe(0);
+
+  await page.getByRole('heading', { name: VOICE.h2 }).evaluate(h => h.closest('section')!.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(button(page, VOICE.stop), 'the demo starts by itself').toBeVisible();
+  await page.clock.runFor(20_000);
+  await expect(button(page, VOICE.play)).toBeVisible();
+  await expect(page.getByText(VOICE.gotIt, { exact: true })).toBeVisible();
+  await expect.poll(moving).toBe(0);
+});

@@ -1,0 +1,27 @@
+.bar { position: absolute; z-index: 30; inset: 0 0 auto; min-height: var(--bar); padding: 0 var(--g); display: flex; align-items: center; justify-content: space-between; }
+:global(.run) .bar { position: fixed; }
+
+/* One row: with a large text size on a narrow window the words stop growing, or they would lie on the Capture card. */
+.brand { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; font-size: min(var(--fs-brand), 6vw); font-weight: 600; letter-spacing: -.02em; }
+.brand img { width: 34px; height: 34px; border-radius: var(--r-mark); box-shadow: 0 0 0 1px var(--edge); }
+.nav { display: flex; gap: 4px; margin-right: -14px; }
+.nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: min(var(--fs-nav), 5vw); font-weight: 500; color: var(--text2); transition: color .2s; }
+.nav a:is([aria-current], [data-main]) { color: var(--ink); }
+.nav a[data-main] { font-weight: 600; }
+@media (hover: hover) { .nav a:hover { color: var(--ink); } }
+
+/* A text page has the room for two rows. */
+:global(body):has(:global(main[data-text])) :is(.bar, .nav) { flex-wrap: wrap; }
+:global(body):has(:global(main[data-text])) .nav { margin-left: -14px; }
+:global(body):has(:global(main[data-text])) .brand { font-size: var(--fs-brand); }
+:global(body):has(:global(main[data-text])) .nav a { font-size: var(--fs-nav); }
+
+@media (max-width: 600px) {
+  .brand { gap: 9px; }
+  .brand img { width: 30px; height: 30px; }
+  .nav { gap: 0; margin-right: -9px; }
+  .nav a { padding: 0 9px; font-size: min(var(--fs-nav), 4.6vw); }
+  :global(body):not(:has(:global(main[data-text]))) .nav a:last-child { display: none; }
+  :global(body):has(:global(main[data-text])) .nav { margin-left: -9px; }
+}
+@media (max-width: 359px) { :global(body):not(:has(:global(main[data-text]))) .nav a:nth-last-child(2) { display: none; } }

@@ -1,0 +1,56 @@
+.sheet {
+  --top: clamp(28px, 4.6vw, 56px);
+  min-width: 0; padding: var(--top) clamp(22px, 5vw, 64px) clamp(30px, 4.8vw, 60px); border-radius: var(--r-sheet);
+  background: var(--card-bg); box-shadow: var(--e2); color: var(--strong); overflow-wrap: break-word;
+}
+/* After a link the sheet's upper edge is level with the section list, or just below it where that is a row */
+.sheet h2, .sheet h3 { color: var(--ink); scroll-margin-top: 12px; }
+.sheet > h2 { margin-bottom: 22px; scroll-margin-top: calc(var(--top) + 12px); }
+.group > h2, .group > h3 { margin-bottom: 8px; }
+.group > h2 { margin-bottom: 14px; }
+.sheet > * + .group, .group + * { margin-top: 44px; }
+
+.sheet p + p { margin-top: 14px; }
+.sheet p + ul, .sheet p + ol, .sheet ul + p, .sheet ol + p, .sheet table + p { margin-top: 18px; }
+.sheet strong { font-weight: 600; color: var(--ink); }
+.sheet a { color: var(--ink); font-weight: 500; text-decoration: underline 1.5px var(--quiet); text-underline-offset: 4px; }
+@media (hover: hover) { .sheet a:hover { text-decoration-color: currentColor; } }
+
+/* An empty string instead of `none`: Safari still calls it a list then */
+.sheet ul, .sheet ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; list-style-type: ''; counter-reset: step; }
+.sheet li { position: relative; padding-left: 22px; }
+.sheet ul > li::before { content: ''; position: absolute; left: 2px; top: .68em; width: 6px; height: 6px; border-radius: 50%; background: var(--quiet); }
+.sheet ol > li { padding-left: 1.9em; counter-increment: step; }
+.sheet ol > li::before { content: counter(step) '.'; position: absolute; left: 0; color: var(--text3); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sheet .box { margin-top: 16px; padding: 13px 18px; border-radius: var(--r-box); background: var(--fill); color: var(--text2); font-size: 1rem; line-height: 1.5; }
+
+/* The one dark sheet of a page */
+.dark { background: var(--dock); box-shadow: var(--dock-top), var(--e2); color: var(--dock-body); }
+.dark h2, .dark h3, .dark strong, .dark a { color: #FFFFFF; }
+.dark a { text-decoration-color: var(--dock-text); }
+.dark :focus-visible { outline-color: #FFFFFF; }
+.sheet .aside { color: var(--dock-text); }
+.sheet .go { display: inline-flex; align-items: center; min-height: 44px; }
+
+.sheet .mail { display: block; width: fit-content; margin-bottom: 26px; text-decoration: none; }
+.mail > span { display: block; }
+.action { font-size: var(--fs-reading); margin-top: 10px; text-decoration: underline 1.5px var(--dock-text); text-underline-offset: 4px; }
+@media (hover: hover) { .mail:hover .action { text-decoration-color: currentColor; } }
+
+.table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.table th, .table td { height: 62px; padding: 12px 0; vertical-align: middle; }
+.table th { width: 46%; padding-right: 24px; text-align: left; font-size: 1.125rem; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; color: var(--ink); }
+.table td { text-align: right; font-size: 1.0625rem; line-height: 1.45; color: var(--text2); text-wrap: balance; }
+
+@media (max-width: 900px) {
+  .sheet h2, .sheet h3 { scroll-margin-top: 64px; }
+  .sheet > h2 { scroll-margin-top: calc(var(--top) + 60px); }
+}
+@media (max-width: 600px) {
+  .table, .table tbody, .table tr, .table th, .table td { display: block; }
+  .table tr { padding: 11px 0; }
+  .table th, .table td { width: auto; height: auto; padding: 0; text-align: left; }
+  .table td { margin-top: 2px; text-wrap: pretty; }
+}

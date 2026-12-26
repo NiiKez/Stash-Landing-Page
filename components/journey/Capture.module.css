@@ -1,0 +1,76 @@
+.capture { position: relative; z-index: 0; display: flex; flex-direction: column; min-height: 100svh; padding: 80px var(--g) 0; }
+
+.card {
+  --k: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; cursor: text;
+  padding: clamp(20px, 3.4vw, 52px) clamp(22px, 4vw, 60px) clamp(16px, 2.2vw, 30px);
+  font-size: max(16px, calc(var(--fs-idea) * var(--k)));
+}
+.card label { color: var(--hint); cursor: inherit; }
+.card[data-small] label { color: var(--text3); }
+
+/* The field, the example and the mirror lie on top of each other, set exactly alike */
+.space { position: relative; flex: 1 1 auto; min-height: 0; }
+.space textarea, .example, .mirror {
+  position: absolute; inset: 0 0 auto; width: 100%; margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; letter-spacing: inherit; color: var(--ink); white-space: pre-wrap; overflow-wrap: break-word; text-wrap: wrap;
+}
+/* A field cuts off what stands out of it. The padding is room for the marks on a capital in the first line. */
+.space textarea { top: -.2em; height: calc(100% + .2em); padding-top: .2em; resize: none; overflow: hidden; outline: 0; caret-color: var(--ink); }
+.space textarea::placeholder { color: transparent; }
+.example { pointer-events: none; }
+.space textarea:focus + .example, .space textarea:not(:placeholder-shown) + .example { display: none; }
+.mirror { visibility: hidden; pointer-events: none; }
+
+.tools { display: flex; align-items: center; gap: 14px; letter-spacing: 0; font-weight: 400; cursor: default; }
+.tools a { flex: none; display: grid; place-items: center; width: 56px; height: 56px; margin-left: -14px; border-radius: 50%; color: var(--text2); transition: background .2s, color .2s; }
+.tools a:hover { background: var(--fill); color: var(--ink); }
+.tools svg { width: 32px; height: 32px; }
+.tools span { color: var(--text2); }
+.save { margin-left: auto; }
+
+.under { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; height: clamp(180px, 27svh, 256px); padding: 15px clamp(4px, 1.4vw, 22px) 0; }
+.what h1 { max-width: 13em; }
+.what p { margin-top: 8px; color: var(--text2); }
+.badge { justify-self: end; }
+
+.mic { position: relative; display: block; width: clamp(96px, 15svh, 144px); aspect-ratio: 1; border-radius: 50%; }
+.mic:focus-visible { border-radius: 50%; }
+.ring, .disc, .disc::before { position: absolute; inset: 0; border-radius: 50%; }
+.ring { inset: -13%; border: 1px solid var(--ink); opacity: .12; }
+:global(.run .awake) .ring { animation: breathe 4.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.07); opacity: .045; } }
+.disc { display: grid; place-items: center; background: var(--card-bg); box-shadow: var(--e2x); transform: scale(.86); transition: transform .4s var(--spring), color .25s; }
+.disc::before { content: ""; background: var(--mic); box-shadow: var(--emic); opacity: 0; transition: opacity .25s; }
+.disc svg { position: relative; width: 38%; height: 38%; }
+.mic:hover .disc { transform: scale(.9); }
+.mic:active .disc { transform: scale(.82); }
+/* The empty field is waiting: speaking would be the other way */
+.full .disc { transform: none; color: var(--on-ink); }
+.full .disc::before { opacity: 1; }
+.flood { position: fixed; z-index: 40; border-radius: 50%; background: var(--black); pointer-events: none; }
+
+@media (max-aspect-ratio: 1/1), (max-width: 600px) {
+  /* With large text the row below needs more, and the card gives way: on the pinned stage nobody could scroll to the rest */
+  .card { flex: 0 1 auto; height: 48svh; min-height: calc(var(--fs-idea) * 2.2 + 110px); }
+  .under { flex: 1; height: auto; grid-template: auto auto / 1fr auto; align-content: center; gap: clamp(18px, 3svh, 34px) 16px; padding: 26px 6px 14px; }
+  .what { grid-column: 1 / -1; }
+  .what h1 { max-width: none; }
+  .badge { grid-area: 2 / 1; justify-self: start; }
+  .mic { grid-area: 2 / 2; width: clamp(88px, 12svh, 130px); }
+}
+@media (max-width: 600px) {
+  .capture { padding-top: 62px; }
+  .card { height: 47svh; }
+  .tools { gap: 6px; }
+}
+/* A phone on its side: the card is as high as its text */
+@media (max-height: 519.98px) {
+  .capture { min-height: 0; }
+  .card { flex: none; height: auto; min-height: calc(var(--fs-idea) * 3.4 + 110px); }
+  .mirror { position: static; }
+}
+
+:global(.run) .capture { position: absolute; inset: 0 0 auto; height: 100svh; min-height: 0; }
+/* While the card travels the paper behind it stays a moment and fades. What is on the card is there, but unseen: its copy shows it. */
+:global(.run) .card::before { visibility: visible; opacity: var(--sheet, 1); }
+:global(.run) .card > * { opacity: var(--real, 1); }

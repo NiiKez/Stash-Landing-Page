@@ -1,0 +1,44 @@
+import type { Metadata, Viewport } from 'next';
+import type { ReactNode } from 'react';
+import '@/styles/tokens.css';
+import '@/styles/global.css';
+import { Boot } from '@/components/site/Boot';
+import { Footer } from '@/components/site/Footer';
+import { SkipLinks } from '@/components/site/SkipLinks';
+import { Toast } from '@/components/site/Toast';
+import { TopBar } from '@/components/site/TopBar';
+import { SITE } from '@/content/site';
+import { HEAD_SCRIPT } from '@/lib/boot-script';
+import { latin, latinExt } from './fonts';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE.url),
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.png', type: 'image/png', sizes: '48x48' }], apple: '/apple-touch-icon.png' },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  colorScheme: 'light dark',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#F3F3F4' }, { media: '(prefers-color-scheme: dark)', color: '#0F0F10' }],
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" className={`${latin.variable} ${latinExt.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
+        <link rel="license" href="/licences.txt" />
+      </head>
+      <body>
+        <SkipLinks />
+        <TopBar />
+        {children}
+        <Footer />
+        <Toast />
+        <Boot />
+      </body>
+    </html>
+  );
+}

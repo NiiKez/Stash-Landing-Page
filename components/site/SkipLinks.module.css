@@ -1,0 +1,10 @@
+.skip {
+  position: fixed; z-index: 60; left: 16px; top: 16px; transform: translateY(-200px); max-width: calc(100vw - 32px); min-height: 44px; padding: 12px 20px;
+  border-radius: var(--r-full); background: var(--ink); color: var(--on-ink); box-shadow: var(--e3); font-weight: 600; line-height: 1.25; text-align: left;
+}
+.skip:focus { transform: none; }
+.skip:focus-visible { border-radius: var(--r-full); }
+/* What is fixed would be printed on every page, over the text */
+@media print { .skip { display: none; } }
+/* The whole page would get the ring */
+.skip ~ :global(main):focus-visible { outline: none; }

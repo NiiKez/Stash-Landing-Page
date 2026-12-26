@@ -1,0 +1,19 @@
+.names { display: flex; gap: .3em; color: var(--quiet); }
+.names button { min-width: 44px; min-height: 44px; line-height: inherit; text-align: left; transition: color .3s; }
+@media (hover: hover) { .names button:hover { color: var(--text2); } }
+.names button[aria-pressed="true"] { color: var(--ink); }
+
+.count { margin: clamp(14px, 2.4vh, 26px) 0 clamp(18px, 2.6vh, 28px); font-size: 1.125rem; color: var(--text2); }
+
+/* Three columns keep the height of two rows, so the page doesn't jump when it is filtered */
+.grid { --u: var(--u-grid); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(16 * var(--u)); min-height: calc(352 * var(--u)); align-content: start; }
+.grid .card { height: calc(168 * var(--u)); }
+
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 0; } }
+@media (max-width: 600px) {
+  .names { gap: .52em; }
+  /* “All” is 1.04em wide. What it gets on top to be 44 doesn't push the next name away. */
+  .names button:first-child { margin-right: min(0px, 1.04em - 44px); }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: calc(14 * var(--u)); }
+  .grid .card { height: calc(150 * var(--u)); }
+}

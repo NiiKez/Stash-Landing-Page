@@ -1,0 +1,26 @@
+.export {
+  --u: var(--u-export);
+  position: relative; isolation: isolate; padding: clamp(60px, 10vh, 120px) var(--g) clamp(110px, 18vh, 200px);
+  display: grid; grid-template-columns: minmax(0, .86fr) auto minmax(0, 1.1fr); gap: clamp(28px, 3.6vw, 60px); align-items: center;
+}
+.rest > * { margin-top: 24px; }
+.rest p { max-width: 22em; color: var(--text2); }
+.rest .small { font-size: 1.0625rem; line-height: 1.4; color: var(--text3); }
+/* With large text the button may take two lines */
+.rest button { height: auto; min-height: 60px; max-width: 100%; white-space: normal; text-align: left; }
+/* The sheet starts under the screen */
+.screen { z-index: 1; }
+
+@media (max-width: 1180px) {
+  /* Below 800 the screen shrinks with the window, so the text beside it keeps a readable width */
+  .export { --u: min(var(--u-export), .115vw); grid-template-columns: auto minmax(0, 1fr); row-gap: 52px; }
+  .say { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 48px; }
+  .rest > * { margin-top: 20px; }
+  .rest > :first-child { margin-top: 0; }
+}
+@media (max-width: 600px) {
+  .export { --u: var(--u-export); display: block; }
+  .say { display: block; }
+  .rest > :first-child { margin-top: 20px; }
+  .screen { margin: 52px auto 0; }
+}

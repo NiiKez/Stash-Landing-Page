@@ -1,0 +1,22 @@
+/* The rem values make room for the top bar when the text size is large. */
+.head {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: end; gap: 24px clamp(32px, 6vw, 96px);
+  padding: max(clamp(130px, 21vh, 220px), 8rem) var(--g) clamp(48px, 8vh, 90px);
+}
+.under { margin-top: 14px; color: var(--text2); }
+.under a { color: var(--ink); font-weight: 500; text-decoration: underline 1.5px var(--quiet); text-underline-offset: 4px; }
+@media (hover: hover) { .under a:hover { text-decoration-color: currentColor; } }
+
+.body {
+  display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 712px) minmax(0, .3fr); gap: clamp(24px, 4vw, 64px);
+  padding: 0 var(--g) clamp(90px, 14vh, 150px);
+}
+.sheets { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
+
+@media (max-width: 900px) {
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .intro { max-width: 30em; }
+  .body { display: block; }
+  .sheets { max-width: 712px; }
+}
+@media (max-width: 600px) { .head { padding-top: max(120px, 7.5rem); } }

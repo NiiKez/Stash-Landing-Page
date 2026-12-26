@@ -1,0 +1,27 @@
+.foot { padding: 0 10px 10px; }
+.dock {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 36px clamp(48px, 9vw, 150px); padding: clamp(28px, 3.4vw, 52px);
+  border-radius: var(--r-foot); background: var(--dock); box-shadow: var(--dock-top); color: var(--dock-text);
+}
+.dock :focus-visible { outline-color: #FFFFFF; }
+.brand { display: inline-flex; align-items: center; gap: .24em; align-self: start; justify-self: start; min-height: 44px; font-size: var(--fs-foot-mark); font-weight: 600; line-height: 1; letter-spacing: -.045em; color: #FFFFFF; }
+.brand img { width: .92em; height: .92em; border-radius: var(--r-mark); box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+
+.nav { display: grid; justify-items: start; }
+.nav a, .end a { display: flex; align-items: center; min-height: 44px; font-size: var(--fs-foot-link); font-weight: 600; letter-spacing: -.016em; transition: color .2s; }
+.nav a[aria-current], .end a { color: #FFFFFF; }
+.end { display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-width: 0; padding-top: 8px; font-size: 1.0625rem; }
+.end a { width: fit-content; overflow-wrap: anywhere; }
+.last { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; font-size: 1rem; }
+.last button { min-height: 44px; font-weight: 600; text-align: left; transition: color .2s; }
+.marks { grid-column: 1 / -1; max-width: 80em; font-size: .875rem; line-height: 1.5; }
+@media (hover: hover) { .nav a:hover, .last button:hover { color: #FFFFFF; } }
+
+@media (max-width: 900px) {
+  .dock { grid-template-columns: 1fr 1fr; }
+  .brand { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .dock { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 30px 26px; }
+  .end { padding: 0; }
+}

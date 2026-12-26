@@ -1,0 +1,7 @@
+.which { padding: clamp(100px, 17vh, 190px) var(--g) clamp(90px, 14vh, 150px); }
+.say { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 24px clamp(32px, 6vw, 96px); align-items: end; margin-bottom: clamp(24px, 5vh, 54px); }
+.say p { padding-bottom: 6px; color: var(--text2); }
+@media (max-width: 900px) {
+  .say { grid-template-columns: minmax(0, 1fr); }
+  .say p { max-width: 34em; }
+}

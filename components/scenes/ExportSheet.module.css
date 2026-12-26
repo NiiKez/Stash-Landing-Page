@@ -1,0 +1,18 @@
+/* --u comes from the scene. --tuck is how far the sheet lies under the screen, --side the margin of its text. */
+.sheet {
+  --tuck: clamp(60px, 9vw, 150px); --side: clamp(22px, 2.6vw, 40px);
+  position: relative; height: calc(760 * var(--u)); overflow: auto; margin-left: calc(-1 * var(--tuck));
+  padding: clamp(24px, 3vw, 46px) var(--side) 40px calc(var(--tuck) + var(--side));
+  background: var(--card-bg); border-radius: var(--r-export); box-shadow: var(--e2x); scrollbar-width: thin; scrollbar-color: var(--quiet) transparent;
+}
+.lines { font-size: clamp(1rem, 1.25vw, 1.25rem); line-height: 1.62; color: var(--text2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.title, .heading { color: var(--ink); font-weight: 600; }
+.title { font-size: 1.5em; line-height: 1.22; letter-spacing: -.02em; }
+.blank { line-height: 1; }
+/* What is only heard isn't copied when someone selects the text by hand */
+.lines :global(.sr) { -webkit-user-select: none; user-select: none; }
+
+@media (max-width: 600px) {
+  .sheet { height: 640px; margin: -150px calc(-.35 * var(--g)) 0; padding: 190px 22px 0; overflow: hidden; overflow: clip; }
+  .lines { height: 100%; overflow: hidden; overflow: clip; -webkit-mask-image: linear-gradient(black calc(100% - 120px), transparent); mask-image: linear-gradient(black calc(100% - 120px), transparent); }
+}

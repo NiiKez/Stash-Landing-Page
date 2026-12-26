@@ -1,0 +1,41 @@
+/* --r is the radius of the rings. The scene is a full page of black, so a link to it lands exactly on its edge. */
+.scene {
+  --r: min(34vw, 58vh);
+  position: relative; isolation: isolate; overflow: clip; scroll-margin-top: -24px;
+  display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); align-items: center;
+  min-height: max(100svh, 680px); padding: clamp(70px, 10vh, 110px) var(--g);
+}
+.words p { max-width: 19.5em; margin-top: 18px; color: var(--black-text); }
+.words h2 + p { margin-top: clamp(24px, 4vh, 42px); }
+
+.demo { position: relative; left: 1.2vw; justify-self: center; width: min(1.16 * var(--r), 100%); }
+.demo canvas { position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(2.9 * var(--r)); height: calc(2.9 * var(--r)); max-width: none; transform: translate(-50%, -50%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .demo canvas { display: none; } }
+.head { display: flex; justify-content: space-between; font-size: 1.125rem; font-weight: 600; }
+.time { min-width: 4ch; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--black-quiet); }
+.spoken { min-height: 4.8em; margin: 22px 0 30px; }
+.spoken span { transition: color .3s; }
+.spoken .old { color: var(--black-old); }
+.spoken .unsaid { visibility: hidden; }
+.foot { display: flex; align-items: center; gap: 18px; }
+.foot p { max-width: 9.5em; color: var(--black-quiet); }
+
+.play { position: relative; flex: none; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: #FFFFFF; color: var(--black); transition: transform .4s var(--spring); }
+.play:active { transform: scale(.94); }
+.play:focus-visible { border-radius: 50%; }
+.play i, .play svg { grid-area: 1 / 1; transition: transform .35s var(--spring); }
+.play i { width: 27px; height: 27px; border-radius: 6px; background: currentColor; }
+.play svg { width: 36px; height: 36px; }
+.play:not(.playing) i, .playing svg { transform: scale(0); }
+@media (forced-colors: active) { .play i { background: ButtonText; } }
+
+@media (max-width: 900px) {
+  .scene { --r: min(48vw, 400px); grid-template-columns: minmax(0, 1fr); align-content: start; padding-bottom: 60px; }
+  .demo { left: 0; width: calc(1.2 * var(--r)); margin: calc(.5 * var(--r)) 0 calc(.36 * var(--r)); }
+}
+@media (max-width: 600px) {
+  .scene { --r: 66vw; padding-bottom: 40px; }
+  .demo { width: 72vw; margin: calc(.56 * var(--r)) 0 calc(.4 * var(--r)); }
+  .spoken { margin: 14px 0 22px; }
+  .play { width: 80px; height: 80px; }
+}

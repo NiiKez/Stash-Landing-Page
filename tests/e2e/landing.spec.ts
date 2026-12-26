@@ -1,0 +1,336 @@
+import { expect, test, type Page } from '@playwright/test';
+import { EXAMPLES, IDEA_MAX } from '@/content/examples';
+import { exportText } from '@/content/export';
+import { CAPTURE, EXPORT, FACTS_H2, NEXT, PANTRY, PARTS, PHOTO, PLAN, SAVED, VOICE, WHICH } from '@/content/landing';
+import { doneLabel, MVP, MVP_START, POST_MVP } from '@/content/project';
+import { projectCount, PROJECTS } from '@/content/projects';
+import { SITE } from '@/content/site';
+import { button, field, inView, isPinned, save, saved, settled, sideways, SIZES, watch } from './site';
+
+/* What the landing page does, standing still. It is the same page as the moving one, and faster to ask. */
+test.use({ contextOptions: { reducedMotion: 'reduce' }, colorScheme: 'light', viewport: SIZES.wide });
+
+const IDEA = 'Tells my neighbours when the soup is ready.';
+/** The words beside the photo icon, as they are seen */
+const hint = (page: Page) => page.getByRole('link', { name: CAPTURE.photo }).locator('+ span');
+const paper = (page: Page) => page.getByLabel(EXPORT.paper);
+const feature = (page: Page, i: number) => page.getByRole('button', { name: MVP[i].text });
+const filters = (page: Page) => page.getByRole('group', { name: WHICH.group });
+const grid = (page: Page) => page.getByRole('list').filter({ hasText: 'Polite Invoice' }); // the list in “Saved” stops before it
+const modes = (page: Page) => page.getByRole('group', { name: PANTRY.switch });
+const colours = (page: Page) => page.evaluate(() => {
+  const first = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(m => !m.media || matchMedia(m.media).matches);
+  return { bar: first?.content.toUpperCase(), page: getComputedStyle(document.documentElement).backgroundColor };
+});
+/** Also right after a click, while a colour is on its way */
+const expectColours = (page: Page, want: typeof LIGHT, why?: string) => expect.poll(() => colours(page), why).toEqual(want);
+const LIGHT = { bar: '#F3F3F4', page: 'rgb(243, 243, 244)' }, DARK = { bar: '#0F0F10', page: 'rgb(15, 15, 16)' };
+
+test('the idea is saved and shows up everywhere, and nowhere else', async ({ page, context }) => {
+  const { wrong, requests } = watch(page);
+  await page.goto('/');
+  await field(page).fill(IDEA);
+  await field(page).press('Enter');
+  await expect(saved(page)).toBeFocused();
+  await expect(saved(page)).toBeInViewport();
+  await expect(page.getByRole('status').filter({ hasText: SAVED.toast })).toBeVisible();
+  await expect(button(page, SAVED.view), 'standing still the toast has no View').toHaveCount(0);
+
+  await expect(page.locator('[data-slot]'), 'first in the list').toContainText(IDEA);
+  await expect(page.getByRole('heading', { level: 2, name: IDEA }), 'the name of the project').toBeVisible();
+  await expect(grid(page).getByRole('listitem').first()).toContainText(IDEA);
+  await expect(paper(page)).toContainText(`# ${IDEA}`);
+  await expect(page.getByText(EXAMPLES[0]).filter({ visible: true }), 'the example is gone').toHaveCount(0);
+
+  // Then the whole page once, so everything that loads late has loaded
+  for (const scene of [PANTRY.h2, VOICE.h2, PHOTO.h2, WHICH.h2, EXPORT.h2, FACTS_H2]) await page.getByRole('heading', { name: scene }).scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  const kept = await page.evaluate(() => JSON.stringify([location.href, history.state, document.title, document.cookie, { ...localStorage }, { ...sessionStorage }]));
+  const words = /neighbours|soup/i;
+  expect(kept).not.toMatch(words);
+  expect(await page.evaluate(async () => (await indexedDB.databases()).length + (await caches.keys()).length)).toBe(0);
+  expect(await context.cookies()).toEqual([]);
+  expect(requests.filter(r => words.test(decodeURIComponent(r)))).toEqual([]);
+  expect(requests.filter(r => !r.startsWith('GET')), 'nothing is ever sent').toEqual([]);
+  expect(wrong).toEqual([]);
+});
+
+test('Save without typing saves the example on show', async ({ page }) => {
+  await page.goto('/');
+  await save(page).click();
+  await expect(saved(page)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: EXAMPLES[0] })).toBeVisible();
+});
+
+test('Save says what is missing, and the field keeps the focus', async ({ page }) => {
+  await page.goto('/');
+  await field(page).click();
+  await expect(save(page)).toHaveAttribute('aria-disabled', 'true');
+  for (const text of ['', '   ']) {
+    await field(page).fill(text);
+    await save(page).click({ force: true });
+    await expect(hint(page)).toHaveText(CAPTURE.empty);
+    await expect(field(page), 'and so does a screen reader').toHaveAccessibleDescription(CAPTURE.empty);
+    await expect(field(page)).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  }
+  await field(page).fill('Soup');
+  await expect(save(page)).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the field takes 120 characters and counts the last ones', async ({ page }) => {
+  await page.goto('/');
+  await field(page).click();
+  await page.keyboard.insertText('a'.repeat(IDEA_MAX - CAPTURE.leftFrom - 1));
+  await expect(page.getByText(/characters? left/)).toHaveCount(0);
+  await page.keyboard.insertText('b');
+  await expect(hint(page)).toHaveText(CAPTURE.left(CAPTURE.leftFrom));
+  await page.keyboard.insertText('c'.repeat(39));
+  await expect(hint(page)).toHaveText(CAPTURE.left(1));
+  await page.keyboard.insertText('dddddd');
+  expect((await field(page).inputValue()).length).toBe(IDEA_MAX);
+});
+
+test('the longest idea fits everywhere, also as one long word', async ({ page }) => {
+  await page.goto('/');
+  for (const [name, size] of Object.entries(SIZES)) {
+    await page.setViewportSize(size);
+    for (const text of ['Tells everyone in the house whose turn it is to empty the dishwasher, and knows when somebody only pretended to do it.', 'w'.repeat(IDEA_MAX)]) {
+      await field(page).fill(text);
+      await settled(page);
+      const box = await field(page).evaluate((el: HTMLTextAreaElement) => ({ size: parseFloat(getComputedStyle(el).fontSize), cut: el.scrollHeight - el.clientHeight, wide: el.scrollWidth - el.clientWidth }));
+      expect.soft(box.size, `${name}: Safari zooms into anything smaller`).toBeGreaterThanOrEqual(16);
+      expect.soft(Math.max(box.cut, box.wide), `${name}: nothing is cut off while typing`).toBeLessThanOrEqual(4);
+      await field(page).press('Enter');
+      await expect(page.getByRole('heading', { level: 2, name: text })).toBeVisible();
+      expect.soft(await sideways(page), name).toEqual([]);
+    }
+  }
+});
+
+test('Enter doesn’t save while a Japanese or Chinese word is being put together', async ({ page }) => {
+  await page.goto('/');
+  await field(page).fill('地図');
+  await field(page).dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true });
+  await expect(field(page)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: EXAMPLES[0] })).toBeVisible();
+  // Safari says that the word is finished before it reports the Enter. Only the 229 is left.
+  await field(page).dispatchEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true });
+  await expect(field(page)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: EXAMPLES[0] })).toBeVisible();
+  await field(page).press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: '地図' })).toBeVisible();
+});
+
+test('a ticked feature counts here, on the plan and in the exported text', async ({ page }) => {
+  await page.goto('/');
+  const line = (done: boolean) => `- [${done ? 'x' : ' '}] ${MVP[1].text} (`;
+  await expect(page.getByText(doneLabel(MVP_START), { exact: true })).toHaveCount(2);
+  await expect(paper(page)).toContainText(line(false));
+  await feature(page, 1).click();
+  await expect(feature(page, 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('2 of 4 done', { exact: true })).toHaveCount(2);
+  for (const place of await page.getByText('2 of 4 done', { exact: true }).all()) await expect(place).toBeVisible();
+  await expect(paper(page)).toContainText(line(true));
+  await expect(paper(page)).not.toContainText(line(false));
+  await feature(page, 2).press('Space');
+  await feature(page, 3).press('Enter');
+  await expect(page.getByText('All done', { exact: true })).toHaveCount(2);
+  await feature(page, 0).click();
+  await expect(page.getByText('3 of 4 done', { exact: true })).toHaveCount(2);
+});
+
+test('Post-MVP opens and closes', async ({ page }) => {
+  await page.goto('/');
+  const widget = page.getByRole('listitem').filter({ hasText: POST_MVP[0].text });
+  await expect(widget).toBeHidden();
+  await page.getByRole('heading', { name: 'Post-MVP' }).click();
+  await expect(widget).toBeVisible();
+  await page.getByRole('heading', { name: 'Post-MVP' }).click();
+  await expect(widget).toBeHidden();
+});
+
+test('the filter shows the right projects and says how many', async ({ page }) => {
+  await page.goto('/');
+  for (const name of [...WHICH.filters.slice(1), WHICH.filters[0]]) {
+    await button(filters(page), name).click();
+    const shown = PROJECTS.filter(p => name === 'All' || p.status === name);
+    await expect(grid(page).getByRole('listitem')).toHaveCount(shown.length);
+    await expect(page.locator('main').getByText(projectCount(shown.length), { exact: true }).last()).toBeVisible();
+    for (const other of WHICH.filters) await expect(button(filters(page), other)).toHaveAttribute('aria-pressed', String(other === name));
+  }
+  expect(PROJECTS.filter(p => p.status === 'Active').length, 'Active, Ready and Draft are two each').toBe(2);
+});
+
+test('in three columns the page below the grid stays where it is', async ({ page }) => {
+  await page.goto('/');
+  const top = () => page.getByRole('heading', { name: EXPORT.h2 }).evaluate(h => Math.round(h.getBoundingClientRect().top + scrollY));
+  const before = await top();
+  await button(filters(page), 'Active').click();
+  await settled(page);
+  expect(await top()).toBe(before);
+});
+
+test('Light and Dark stay, Auto forgets, and the browser’s bar follows', async ({ page, context }) => {
+  await page.goto('/');
+  await expectColours(page, LIGHT);
+  await expect(button(modes(page), 'Auto')).toHaveAttribute('aria-pressed', 'true');
+  await button(modes(page), 'Dark').click();
+  await expect(button(modes(page), 'Dark')).toHaveAttribute('aria-pressed', 'true');
+  await expectColours(page, DARK);
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ theme: 'dark' });
+
+  const other = await context.newPage();
+  await other.goto('/privacy');
+  await expectColours(other, DARK, 'the text pages match');
+  await page.reload();
+  await expectColours(page, DARK, 'after a reload');
+  await expect(button(modes(page), 'Dark')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await button(modes(page), 'Light').click();
+  await expectColours(page, LIGHT, 'light on a dark system');
+  await expectColours(other, LIGHT, 'an open tab follows');
+
+  await button(modes(page), 'Auto').click();
+  await expectColours(page, DARK, 'back to the system');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test('the mode still switches when the browser blocks storage', async ({ page }) => {
+  const { wrong } = watch(page);
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }));
+  await page.goto('/');
+  await button(modes(page), 'Dark').click();
+  await expectColours(page, DARK);
+  expect(wrong).toEqual([]);
+});
+
+test('only the screenshots of the mode on show are loaded', async ({ page }) => {
+  const shots: string[] = [];
+  page.on('request', r => { if (r.url().includes('/shots/')) shots.push(r.url()); });
+  await page.goto('/');
+  const loaded = (mode: string) => new Set(shots.filter(url => url.includes(`-${mode}-`))).size;
+  const visit = async () => { for (const text of [PANTRY.sentence, EXPORT.small]) await page.getByText(text).scrollIntoViewIfNeeded(); };
+  await visit();
+  await expect.poll(() => loaded('light')).toBe(6);
+  expect(loaded('dark')).toBe(0);
+  await button(modes(page), 'Dark').click();
+  await visit();
+  await expect.poll(() => loaded('dark')).toBe(6);
+  const broken = await page.evaluate(async () => {
+    const shown = [...document.images].filter(i => i.checkVisibility());
+    shown.forEach(i => { i.loading = 'eager'; });
+    return (await Promise.all(shown.map(i => i.decode().then(() => null, () => i.src)))).filter(Boolean);
+  });
+  expect(broken).toEqual([]);
+});
+
+test('Copy puts the whole text on the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize(SIZES.phone); // where the sheet shows only the beginning
+  await page.goto('/');
+  await field(page).fill(IDEA);
+  await field(page).press('Enter');
+  await feature(page, 1).click();
+  await button(page, EXPORT.button).click();
+  await expect(page.getByRole('status').filter({ hasText: EXPORT.copied })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.trimEnd()).toBe(exportText(IDEA, [true, true, false, false]));
+});
+
+test('Copy says so when the browser doesn’t allow it', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    document.execCommand = () => false;
+  });
+  await page.goto('/');
+  await button(page, EXPORT.button).click();
+  await expect(page.getByRole('status').filter({ hasText: EXPORT.blocked })).toBeVisible();
+});
+
+test('the voice demo is there to read, and nothing asks for the microphone', async ({ page }) => {
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => { throw new Error('asked for the microphone'); }; });
+  const { wrong } = watch(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: CAPTURE.mic }).click();
+  await expect(page.getByRole('heading', { name: VOICE.h2 })).toBeInViewport();
+  await expect(page.getByText(VOICE.gotIt, { exact: true })).toBeVisible();
+  await expect(page.getByText(VOICE.spoken, { exact: true }).first()).toBeAttached();
+  await expect(button(page, VOICE.play)).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
+test('the headings tell the whole story in order, and every tab jumps to its part', async ({ page }) => {
+  await page.goto('/');
+  const all = await page.locator('main').getByRole('heading').evaluateAll(list => list.map(h => `${h.tagName} ${h.textContent!.replace(/\s+/g, ' ').trim()}`));
+  const story = all.filter(h => /^H[123]/.test(h));
+  expect(story).toEqual([
+    `H1 ${CAPTURE.h1}`, `H2 ${SAVED.h2}`, `H2 ${EXAMPLES[0]}`, ...PARTS.map(p => `H3 ${p.h3}`), `H3 ${PLAN.h3}`,
+    ...[PANTRY.h2, VOICE.h2, PHOTO.h2, WHICH.h2, EXPORT.h2, FACTS_H2, `${NEXT.first} ${NEXT.second}`].map(h => `H2 ${h}`),
+  ]);
+  for (const { tab, h3 } of PARTS) {
+    await page.getByRole('link', { name: tab, exact: true }).click();
+    await expect(page.getByRole('heading', { name: h3 })).toBeInViewport();
+  }
+  await expect(page.getByText('5 of 5', { exact: true }).first(), 'standing still the count is at its end').toBeVisible();
+});
+
+test('one App Store badge, on the landing page only, and one ink action in view', async ({ page }) => {
+  await page.goto('/');
+  const badge = page.getByRole('link', { name: CAPTURE.badge });
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toHaveAttribute('href', SITE.appStore);
+  expect(await badge.getByRole('img').evaluateAll(list => list.filter(i => i.checkVisibility()).length)).toBe(1);
+  const get = page.getByRole('main').getByRole('link', { name: NEXT.button }), inBar = page.getByRole('banner').getByRole('link', { name: NEXT.button });
+  for (const link of [get, inBar]) await expect(link).toHaveAttribute('href', SITE.appStore);
+  for (const size of [SIZES.wide, SIZES.phone]) {
+    await page.setViewportSize(size);
+    await expect(inBar).toBeInViewport();
+    const ink = [save(page), button(page, EXPORT.button), get];
+    const places = await Promise.all(ink.map(i => i.evaluate(e => { const b = e.getBoundingClientRect(); return [b.top + scrollY, b.bottom + scrollY]; })));
+    for (let i = 1; i < places.length; i++) expect(places[i][0] - places[i - 1][1], 'more than a window apart').toBeGreaterThan(size.height);
+  }
+  for (const path of ['/privacy', '/support', '/no-such-page']) {
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: CAPTURE.badge })).toHaveCount(0);
+  }
+});
+
+test('Apple’s line stands on the landing page only', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText(/^Apple, the Apple logo and iPhone are trademarks/)).toBeVisible();
+  await page.goto('/privacy');
+  await expect(page.getByText(/^Apple, the Apple logo and iPhone are trademarks/)).toHaveCount(0);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, contextOptions: { reducedMotion: 'no-preference' } });
+  test('everything is there, and no button that would do nothing', async ({ page }) => {
+    await page.goto('/');
+    expect(await isPinned(page)).toBe(false);
+    for (const { h3 } of PARTS) await expect(page.getByRole('heading', { name: h3 })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: EXAMPLES[0] })).toBeVisible();
+    await expect(page.getByText(VOICE.gotIt, { exact: true })).toBeVisible();
+    await expect(paper(page)).toContainText(`# ${EXAMPLES[0]}`);
+    const left: string[] = [];
+    for (const b of await page.getByRole('button').all()) if (await b.isVisible()) left.push(((await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? '').trim());
+    // The four features are part of the picture of the app and stay to be read
+    expect(left.filter(name => !MVP.some(f => name.startsWith(f.text)))).toEqual([]);
+    await expect(page.getByRole('link', { name: CAPTURE.mic })).toHaveAttribute('href', '#voice');
+    await expect(page.getByRole('link', { name: CAPTURE.photo })).toHaveAttribute('href', '#photo');
+  });
+});
+
+test('a phone on its side stands still, and turning it changes that', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize(SIZES.side);
+  await page.goto('/');
+  await settled(page);
+  expect(await isPinned(page)).toBe(false);
+  expect(await inView(page.getByRole('heading', { level: 1 })) || await inView(field(page))).toBe(true);
+  await page.setViewportSize(SIZES.phone);
+  await expect.poll(() => isPinned(page)).toBe(true);
+  await page.setViewportSize(SIZES.side);
+  await expect.poll(() => isPinned(page)).toBe(false);
+});

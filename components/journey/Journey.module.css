@@ -1,0 +1,109 @@
+/* Saved, the project and the stage. First the version standing still, which is the HTML; then what `run` changes. */
+.journey, .stage { position: relative; }
+.journey { overflow-x: clip; }
+.copies { display: none; }
+
+/* Saved */
+.saved { position: relative; padding: 110px var(--g) 80px; display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: start; --u: var(--u-saved); }
+.saved > [data-screen] { margin-right: clamp(0px, 5vw, 90px); }
+.say { position: relative; z-index: 1; }
+.say h2:focus { outline: 0; }
+.say p { max-width: 19em; margin-top: clamp(18px, 3vh, 34px); color: var(--text2); }
+.view {
+  position: absolute; left: 0; bottom: calc(100% + 14px); display: flex; align-items: center; min-height: 44px; padding: 0 20px;
+  border-radius: var(--r-full); background: var(--card); box-shadow: var(--e1); font-size: var(--fs-small); font-weight: 600;
+}
+.view:not(:focus) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Project */
+.project { position: relative; padding: 80px var(--g) 60px; --u: var(--u-parts); --room: clamp(84px, 20.5vh, 196px); }
+.space { height: var(--room); display: flex; align-items: flex-end; }
+/* The padding is room for what stands above and below the letters, “Ő” and “ș”. The margins take it back, so nothing moves. */
+.name { padding: .24em 0 .12em; margin-top: -.24em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.name:focus { outline: 0; }
+.name[data-size="m"] { font-size: var(--fs-project-m); }
+.name:is([data-size="l"], [data-size="x"]) { --lines: 3; font-size: var(--fs-project-l); line-height: 1.1; padding-bottom: .04em; margin-bottom: -.04em; -webkit-line-clamp: var(--lines); }
+/* On high windows three lines of that are higher than their box: as large as the box allows */
+.name[data-size="x"] { font-size: min(var(--fs-project-l), calc(var(--room) / 1.1 / var(--lines))); }
+
+.tabs { display: flex; align-items: flex-end; gap: clamp(14px, 2.4vw, 36px); margin-top: clamp(10px, 2.2vh, 22px); }
+/* Five equal columns. With large text on a narrow window they take a second line. */
+.tabs ol { flex: 1; display: flex; flex-wrap: wrap; gap: clamp(5px, .7vw, 10px); }
+.tabs li { flex: 1 0 0; min-width: max-content; }
+.tabs a { display: flex; flex-direction: column; justify-content: center; min-height: 44px; color: var(--text3); transition: color .3s; }
+.tabs a span { padding-bottom: clamp(8px, 1vh, 12px); }
+.tabs a:hover, .tabs a[aria-current] { color: var(--ink); }
+.tabs i { display: block; height: clamp(3px, .36vw, 5px); border-radius: var(--r-full); background: var(--track); overflow: hidden; }
+.tabs b { display: block; height: 100%; border-radius: inherit; background: var(--ink); transform-origin: 0 50%; }
+@media (forced-colors: active) { .tabs b { background: CanvasText; } }
+.count { color: var(--text2); white-space: nowrap; }
+
+.pane { display: grid; grid-template-columns: minmax(0, 1fr) calc(490 * var(--u)); gap: clamp(24px, 4vw, 64px); align-items: start; margin-top: clamp(20px, 4.6vh, 44px); }
+.words h3 { max-width: 8.6em; }
+.words p { max-width: 24em; margin-top: clamp(12px, 2.4vh, 24px); color: var(--text2); }
+.picture { min-width: 0; }
+
+@media (max-aspect-ratio: 1/1), (max-width: 600px) {
+  .saved { grid-template-columns: minmax(0, 1fr); gap: clamp(22px, 3.6vh, 40px); }
+  .saved > [data-screen] { justify-self: center; margin: 0; }
+  .view { bottom: auto; top: calc(100% + 6px); }
+  .project { --room: clamp(84px, 13vh, 170px); }
+  .name:is([data-size="l"], [data-size="x"]) { --lines: 4; }
+  .tabs { gap: 14px; }
+  .pane { grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 3.4vh, 36px); }
+  .words h3 { max-width: none; }
+  .words p { max-width: 32em; margin-top: 10px; }
+}
+@media (max-width: 600px) {
+  .project { padding-top: 62px; --room: clamp(84px, 11.6vh, 120px); }
+  .tabs { margin-top: 8px; }
+  .count { display: none; }
+  .words p { margin-top: 8px; }
+}
+@media (max-width: 359.98px) {
+  .tabs ol { justify-content: space-between; }
+  .tabs li { flex: none; min-width: 44px; }
+}
+
+/* The journey: one stage, as high as the window without Safari's bars, and everything on top of each other */
+:global(.run) .journey { height: calc(100lvh * var(--screens)); }
+:global(.run) .stage { position: sticky; top: 0; height: 100lvh; overflow: clip; contain: strict; }
+:global(.run) .saved, :global(.run) .project { position: absolute; inset: 0; visibility: hidden; padding-bottom: 0; }
+:global(.run) .saved { padding-top: clamp(84px, 11.5vh, 110px); grid-template-rows: 100%; }
+:global(.run) .say { align-self: end; padding-bottom: clamp(30px, 6.4vh, 64px); }
+:global(.run) .project { z-index: 3; display: flex; flex-direction: column; }
+:global(.run) .panes { position: relative; flex: 1; }
+:global(.run) .pane {
+  position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: translateX(70px);
+  transition: transform .5s var(--glide), opacity .18s, visibility 0s .2s;
+}
+:global(.run) .pane[data-at="before"] { transform: translateX(-70px); }
+:global(.run) .pane[data-at="on"] { opacity: 1; visibility: inherit; transform: none; transition: transform .55s var(--glide), opacity .3s, visibility 0s; }
+:global(.run) .journey[data-at-once] .pane { transition: none; }
+
+/* The travelling card lies above Saved and below the name and the tabs */
+:global(.run) .copies { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.travel { position: absolute; left: 0; top: 0; visibility: hidden; background: var(--card-bg); contain: layout style; }
+.low, .high, .sheet { position: absolute; inset: 0; border-radius: inherit; }
+.low { box-shadow: var(--e2); }
+.high { box-shadow: var(--e2x); }
+.sheet { overflow: hidden; }
+.sheet > div { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.sheet > div > div { margin: 0; background: none; box-shadow: none; }
+.sheet > div > div::before { content: none; }
+.flight { position: absolute; left: 0; top: 0; visibility: hidden; font-weight: 600; }
+.flight > span { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }
+
+@media (min-aspect-ratio: 1/1) and (min-width: 600.02px) {
+  :global(.run) .pane { align-items: stretch; grid-template-rows: 100%; }
+  :global(.run) .words { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: clamp(24px, 4.6vh, 46px); }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 600px) {
+  :global(.run) .saved { padding-top: 84px; grid-template-rows: auto auto; align-content: start; }
+  :global(.run) .say { align-self: start; padding-bottom: 0; }
+  :global(.run) .pane { grid-template-rows: auto auto; align-content: start; margin-top: clamp(20px, 3.4vh, 40px); }
+}
+
+/* While the card travels, what moves as a whole gets a layer of its own, so a frame only has to draw the card again.
+   Not at rest: a layer of its own makes small text a little softer. */
+.journey[data-moving] :is(.say, .tabs, .travel, .saved > [data-screen], .saved [data-others], [data-sentence], [data-mic]) { will-change: transform, opacity; }
