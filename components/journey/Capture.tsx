@@ -34,6 +34,7 @@ export function Capture() {
     mirror.current!.textContent = text || ' ';
     fitIdea(card.current!);
   }, []);
+  // eslint-disable-next-line react-hooks/refs -- the functions are only called later, never while rendering
   const [examples] = useState(() => createExamples({ show: text => { typed.current!.textContent = text; }, next: text => fit(text), awake: setAwake }));
 
   const look = useCallback(() => {
@@ -125,7 +126,7 @@ export function Capture() {
   function onMic(e: MouseEvent<HTMLAnchorElement>) {
     if (calm() || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    floodToVoice(e.currentTarget, css.flood);
+    void floodToVoice(e.currentTarget, css.flood);
   }
 
   return (

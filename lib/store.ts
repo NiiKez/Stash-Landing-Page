@@ -8,7 +8,7 @@ export function createStore<T>(value: T) {
       value = next;
       listeners.forEach(fn => fn());
     },
-    subscribe(fn: () => void) {
+    subscribe: (fn: () => void) => {
       listeners.add(fn);
       return () => { listeners.delete(fn); };
     },

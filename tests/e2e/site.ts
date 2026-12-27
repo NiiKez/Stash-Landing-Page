@@ -108,7 +108,7 @@ export function tooSmall(page: Page) {
     for (const el of document.querySelectorAll<HTMLElement>('a[href], button, summary, textarea')) {
       if (el.closest('[inert]') || !el.checkVisibility({ visibilityProperty: true }) || getComputedStyle(el).clipPath !== 'none') continue;
       const sentence = el.closest('p, li, dd, td');
-      if (sentence && getComputedStyle(el).display === 'inline' && sentence.textContent!.trim() !== el.textContent!.trim()) continue;
+      if (sentence && getComputedStyle(el).display === 'inline' && sentence.textContent.trim() !== el.textContent.trim()) continue;
       const box = el.getBoundingClientRect();
       if (box.width < 2 || box.height < 2 || (box.width >= 43.9 && box.height >= 43.9)) continue;
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });

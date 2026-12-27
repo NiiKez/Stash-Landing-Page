@@ -31,12 +31,15 @@ Every text page is in `out/` twice, as `privacy.html` for `/privacy` and as `pri
 | Command             | What it does                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------- |
 | `npm run typecheck` | Types                                                                                         |
+| `npm run lint`      | ESLint: promises nobody waits for, React’s hooks, unsafe types                                |
 | `npm test`          | Unit tests: the exported text, the numbers on the page, the colours, the journey’s timeline    |
 | `npm run build`     | The site, into `out/`                                                                         |
 | `npm run budget`    | Weighs what a first visit downloads, and our own JavaScript                                   |
 | `npm run e2e`       | Opens `out/` in a browser: every page, size and mode, and what the landing page does          |
 
 The browser tests need a build first, and a browser once: `npx playwright install chromium`. To run only some of them: `npm run e2e -- journey` or `npm run e2e -- -g "Copy puts"`. Where that browser can’t be downloaded, name one that is there: `CHROMIUM=/path/to/chrome npm run e2e`. The same works for `npm run og`.
+
+`npm run e2e:webkit` runs `pages`, `landing` and `journey` in Safari’s engine. It isn’t part of `npm run check`, and needs `npx playwright install webkit` once. On GitHub it only reports.
 
 ### What the browser tests look at
 
@@ -93,10 +96,11 @@ Use curly quotes.
 | `npm run og`           | After a change to the mark, the tokens or “What’s the idea?”. Makes the picture for shared links and the icons for tabs and home screens. |
 | `npm run sprite`       | After adding an icon to the list in `scripts/sprite.mjs`                                            |
 | `npm run launch-check` | After a build. Says what would be wrong to publish today.                                           |
+| `npm run live-check`   | After publishing. Says whether the live site serves the files in `out/`.                            |
 
 ## How it goes live
 
-With `LIVE` set to `yes`, every push to `main` runs the checks and publishes the same files that were checked (`.github/workflows/deploy.yml`). It stops before publishing while `npm run launch-check` has something to say. Pull requests and other branches only run the checks.
+With `LIVE` set to `yes`, every push to `main` runs the checks and publishes the same files that were checked (`.github/workflows/deploy.yml`). It stops before publishing while `npm run launch-check` has something to say. Afterwards it compares the live site with those files, one by one. Pull requests and other branches only run the checks.
 
 The checks on GitHub also look for passwords and keys in every commit, with [gitleaks](https://github.com/gitleaks/gitleaks). If it finds a real one, make it invalid first: deleting it in a new commit leaves it in the history. To run the same scan yourself: `gitleaks git --redact --verbose --log-opts="--diff-merges=first-parent HEAD" .`
 
