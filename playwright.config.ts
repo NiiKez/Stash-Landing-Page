@@ -19,7 +19,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     locale: 'en-US',
-    trace: 'retain-on-first-failure',
+    trace: ci ? 'retain-on-first-failure' : 'off',
   },
   projects: [
     {
