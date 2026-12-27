@@ -11,10 +11,14 @@ import { cleanIdea, useIdea } from '@/lib/idea';
 import { createExamples } from '@/lib/journey-examples';
 import { fitIdea } from '@/lib/journey-fit';
 import { floodToVoice } from '@/lib/journey-flood';
-import { calm } from '@/lib/motion';
+import { calm, isRunning } from '@/lib/motion';
 import { toast } from '@/lib/toast';
 import css from './Capture.module.css';
 import { Scene, useStage } from './Stage';
+
+declare global {
+  interface Window { __tapped?: [words: string, y: number] }
+}
 
 /** The page starts as the app's Capture screen: whatever is typed here becomes the project in the next scenes. */
 export function Capture() {
@@ -87,6 +91,15 @@ export function Capture() {
     el.blur();
     goTo('saved', () => toast(SAVED.toast, running ? { label: SAVED.view, run: () => goTo('project') } : undefined));
   }
+  // Save was tapped before this was here. It counts, unless someone has scrolled or typed since.
+  const early = useRef(true);
+  useEffect(() => {
+    if (!early.current || running !== isRunning()) return; // right after loading React doesn't know yet that the page runs
+    early.current = false;
+    const [words, y] = window.__tapped ?? [];
+    if (words === field.current!.value && y === scrollY) save();
+  });
+
   function onKeyDown(e: KeyboardEvent) {
     // Safari ends the word before it reports the Enter that ended it. 229 says that the keyboard still had it.
     if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -110,7 +123,7 @@ export function Capture() {
     resume(3200);
   }
   function onMic(e: MouseEvent<HTMLAnchorElement>) {
-    if (!running || calm() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (calm() || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     floodToVoice(e.currentTarget, css.flood);
   }

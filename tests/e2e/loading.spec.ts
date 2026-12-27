@@ -1,6 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { CAPTURE, PARTS, PLAN, SAVED } from '@/content/landing';
-import { countShifts, field, isPinned, PAGES, shift, SIZES, watch } from './site';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect, test, type Page } from '@playwright/test';
+import { EXAMPLES } from '@/content/examples';
+import { CAPTURE, PARTS, PLAN, SAVED, VOICE } from '@/content/landing';
+import { countShifts, field, isPinned, PAGES, running, save, saved, shift, SIZES, watch } from './site';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 const chunks = '**/_next/static/chunks/*.js';
@@ -31,6 +36,80 @@ test('scripts that come late change nothing for someone who is reading', async (
   await page.waitForTimeout(500);
   expect(await isPinned(page)).toBe(false);
   expect(await page.evaluate(() => scrollY)).toBe(900);
+});
+
+test.describe('Save, tapped before the scripts are there', () => {
+  test.use({ viewport: SIZES.phone, isMobile: true, hasTouch: true });
+  /** React has taken over, in motion or, if that took more than 3 s, standing still. The voice demo goes back to its start then. */
+  const ready = (page: Page) => expect(page.getByText(VOICE.listening, { exact: true })).toBeAttached();
+  for (const [what, idea, since, counts] of [
+    ['saves the example', '', null, true],
+    ['saves what was typed', 'Soup', null, true],
+    ['doesn’t save for someone who goes on typing', 'Soup', () => { document.querySelector('textarea')!.value += ' finder'; }, false],
+    ['doesn’t save for someone who has scrolled on', 'Soup', () => scrollTo({ top: 200, behavior: 'instant' }), false],
+  ] as const) {
+    test(what, async ({ page }) => {
+      let arrive = () => {};
+      const there = new Promise<void>(done => { arrive = done; });
+      await page.route(chunks, async route => { await there; await route.continue(); });
+      await page.goto('/', { waitUntil: 'commit' });
+      if (idea) await field(page).fill(idea);
+      await save(page).tap();
+      if (since) await page.evaluate(since);
+      arrive();
+      if (counts) {
+        await expect(saved(page)).toBeFocused();
+        await expect(page.getByRole('status')).toContainText(SAVED.toast);
+        await expect(page.locator('#project')).toHaveText(idea || EXAMPLES[0]);
+      } else {
+        await ready(page);
+        await page.waitForTimeout(1800);
+        await expect(page.getByText(SAVED.toast, { exact: true })).toHaveCount(0);
+        expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(200);
+      }
+    });
+  }
+
+  test('says what is missing if the empty field has the focus', async ({ page }) => {
+    let arrive = () => {};
+    const there = new Promise<void>(done => { arrive = done; });
+    await page.route(chunks, async route => { await there; await route.continue(); });
+    await page.goto('/', { waitUntil: 'commit' });
+    await field(page).tap();
+    await save(page).tap();
+    await expect(field(page)).toBeFocused();
+    arrive();
+    await running(page);
+    await expect(field(page)).toHaveAccessibleDescription(CAPTURE.empty);
+    await expect(field(page)).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+});
+
+test('a line that stops after the first card doesn’t make it jump', async ({ page }) => {
+  const html = readFileSync('out/index.html', 'utf8'), row = html.lastIndexOf('<div', html.lastIndexOf('<div', html.indexOf('data-sentence')) - 1);
+  let goOn = () => {};
+  const waited = new Promise<void>(done => { goOn = done; });
+  const server = createServer(async ({ url }, answer) => {
+    if (url !== '/') return answer.end(readFileSync(`out${url}`));
+    answer.setHeader('content-type', 'text/html; charset=utf-8');
+    answer.write(html.slice(0, row));
+    await waited;
+    answer.end(html.slice(row));
+  }).listen(0, 'localhost');
+  await once(server, 'listening');
+  await page.setViewportSize(SIZES.wide);
+  await page.route('**/*.css', async route => { const response = await route.fetch(); await route.fulfill({ response, contentType: 'text/css' }); });
+  await countShifts(page);
+  await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`, { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('heading', { level: 1 }), 'the row isn’t there yet').toHaveCount(0);
+  goOn();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await shift(page)).toBeLessThanOrEqual(0.02);
+  server.close();
 });
 
 /* A phone on 4G: 9 Mbit/s, 170 ms there and back. The local server doesn't compress, so the real page is faster. */

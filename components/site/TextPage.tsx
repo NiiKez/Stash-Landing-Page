@@ -26,13 +26,14 @@ export type PageText = {
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** Title, description, address and the card for shared links. */
+/** Title, description, address, the card for shared links, and Safari’s banner for the app. The landing page has the badge instead, and needs its first screen whole. */
 export function textMetadata({ path, title, description }: PageText): Metadata {
   const full = `${title} · ${SITE.name}`;
   return {
     title: full,
     description,
     alternates: { canonical: path },
+    itunes: { appId: SITE.appId },
     openGraph: { type: 'website', siteName: SITE.name, title: full, description, url: path, images: [{ url: '/og.png', width: 1200, height: 630, alt: 'What’s the idea?' }] },
     twitter: { card: 'summary_large_image' },
   };

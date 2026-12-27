@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.png', type: 'image/png', sizes: '48x48' }], apple: '/apple-touch-icon.png' },
   formatDetection: { telephone: false },
+  // The name under the icon on a home screen, for Android and for the iPhone. Without `capable: false` Next asks for a window without the browser's bars.
+  applicationName: SITE.name,
+  appleWebApp: { capable: false, title: SITE.name },
 };
 
 export const viewport: Viewport = {

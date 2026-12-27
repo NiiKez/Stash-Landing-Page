@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { EXAMPLES } from '@/content/examples';
 import { CAPTURE, EXPORT, PARTS, PLAN, SAVED, VOICE } from '@/content/landing';
 import { MVP, POST_MVP } from '@/content/project';
@@ -217,7 +217,7 @@ test('nothing moves forever', async ({ page }) => {
 const cutOff = (page: Page, i: number) => page.locator('[data-pane]').nth(i).evaluate(pane => [...pane.lastElementChild!.querySelectorAll('li, p, summary, button')]
   .filter(el => { const { top, bottom } = el.getBoundingClientRect(); return el.checkVisibility() && (top < 0 || bottom > innerHeight - 12); }).map(el => el.textContent));
 
-for (const [width, height] of [[1366, 625], [1440, 900], [1920, 945], [2560, 1440], [820, 1180]]) {
+for (const [width, height] of [[1366, 625], [1440, 900], [1920, 945], [2560, 1440], [820, 1180], [690, 756], [440, 850], [393, 745], [360, 703], [375, 629], [320, 600]]) {
   test(`${width} × ${height}: every part is there in full, and Post-MVP opens`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
@@ -233,6 +233,7 @@ for (const [width, height] of [[1366, 625], [1440, 900], [1920, 945], [2560, 144
     const later = page.locator('summary'), last = page.locator('details').getByText(POST_MVP[2].text);
     await later.click();
     await expect(last).toBeVisible();
+    await settled(page);
     expect(await cutOff(page, 4), 'also while it is open').toEqual([]);
     await later.press('Enter');
     await expect(last).toBeHidden();
@@ -240,6 +241,33 @@ for (const [width, height] of [[1366, 625], [1440, 900], [1920, 945], [2560, 144
     const size = await later.evaluate(el => ({ high: el.getBoundingClientRect().height, text: parseFloat(getComputedStyle(el.querySelector('span')!).fontSize) }));
     expect(size.high).toBeGreaterThanOrEqual(44);
     expect(size.text, 'the smallest text').toBeGreaterThanOrEqual(12);
+  });
+}
+
+for (const [width, height, bar] of [[375, 629, 81], [393, 745, 86], [414, 797, 82]]) {
+  test(`${width} × ${height}: Post-MVP opens above the address bar, too, and the ticks stay`, async ({ page }) => {
+    // No bar here, so the window gets lower and the page is told how high it is without one
+    await page.route('**/*.css', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(/([\d.]+)l?vh\b/g, (_, n) => `calc(${n} * ${height / 100}px)`) });
+    });
+    await page.setViewportSize({ width, height: height - bar });
+    await page.goto('/');
+    await running(page);
+    await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), 4.97 * height);
+    await expect.poll(() => inView(part(page, 4))).toBe(true);
+    await settled(page);
+    await page.getByRole('button', { name: MVP[2].text }).click();
+    const later = page.locator('summary'), seen = (el: Locator) => el.evaluate(e => innerHeight - e.getBoundingClientRect().bottom);
+    expect(await seen(later)).toBeGreaterThanOrEqual(8);
+    await later.click();
+    await settled(page);
+    expect(await seen(page.locator('details').getByText(POST_MVP[2].text))).toBeGreaterThanOrEqual(8);
+    await expect(page.getByRole('button', { name: MVP[0].text }), 'folded up, not only covered').toBeHidden();
+    await later.click();
+    await settled(page);
+    expect(await seen(later)).toBeGreaterThanOrEqual(8);
+    await expect(page.getByRole('button', { name: MVP[2].text })).toHaveAttribute('aria-pressed', 'true');
   });
 }
 

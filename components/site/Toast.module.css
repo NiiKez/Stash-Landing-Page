@@ -1,15 +1,23 @@
-/* --top is where it stays. Hidden it is that much and its own height further up, and a bit more for its shadow. */
+/* The place keeps still while the pill comes and goes. It stays a moment longer than the pill, so a second tap on “View” ends here and not on what lies below.
+   Hidden, the pill is the distance to the edge and its own height further out, and a bit more for its shadow. */
+.place {
+  --edge: 18px; --out: calc(-100% - var(--edge) - 20px);
+  position: fixed; z-index: 50; left: 50%; top: var(--edge); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  visibility: hidden; transition: visibility 0s .65s;
+}
 .toast {
-  --top: 18px; --x: -50%;
-  position: fixed; z-index: 50; left: 50%; top: var(--top); transform: translate(var(--x), calc(-100% - var(--top) - 20px)); visibility: hidden;
-  display: flex; align-items: center; gap: 18px; min-height: 52px; max-width: calc(100vw - 32px); padding: 0 26px;
+  display: flex; align-items: center; gap: 18px; min-height: 52px; padding: 0 26px; transform: translateY(var(--out)); transition: transform .45s var(--spring);
   border-radius: var(--r-full); background: var(--ink); color: var(--on-ink); box-shadow: var(--e3);
   font-size: 1.0625rem; font-weight: 500; line-height: 1.3; white-space: nowrap;
-  transition: transform .45s var(--spring), visibility 0s .45s;
 }
-.on { transform: translate(var(--x), 0); visibility: visible; transition: transform .45s var(--spring); }
+.on { visibility: visible; transition: none; }
+.on .toast { transform: none; }
 .toast button { min-height: 44px; margin-right: -8px; padding: 0 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .toast :focus-visible { outline-color: var(--on-ink); outline-offset: -4px; }
-/* In the middle it would lie on “Get Stash” while the bar stays, so it goes below, to the right of “Saved.”. A phone has no such free place. */
-@media (min-width: 601px) and (max-width: 1000px) { :global(.run) .toast { --top: calc(var(--bar) + 6px); --x: 0; left: auto; right: var(--g); } }
-@media (max-width: 600px) { .toast { font-size: 1rem; padding: 6px 20px; white-space: normal; width: max-content; } }
+/* In the middle it would lie on “Get Stash” while the bar stays, so it goes below, to the right of “Saved.”. */
+@media (min-width: 601px) and (max-width: 1000px) { :global(.run) .place { --edge: calc(var(--bar) + 6px); left: auto; right: var(--g); transform: none; } }
+/* A phone has no free place at the top, so it comes up from the lower edge. */
+@media (max-width: 600px) {
+  .place { --edge: calc(18px + env(safe-area-inset-bottom)); --out: calc(100% + var(--edge) + 20px); top: auto; bottom: var(--edge); }
+  .toast { padding: 6px 20px; font-size: 1rem; white-space: normal; }
+}

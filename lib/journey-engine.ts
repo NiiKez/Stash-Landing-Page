@@ -4,6 +4,7 @@ import {
 } from '@/components/journey/timeline';
 import { fitIdea, fitName } from './journey-fit';
 import { fly, pieceAt, type Flight } from './journey-words';
+import { BAR } from './motion';
 
 /* The journey without React: measures, listens to the scroll, draws in one loop and stops when nothing changes.
    It finds its elements through data attributes, writes only styles, and takes all of them away again. */
@@ -24,8 +25,8 @@ export type Engine = {
 
 /** Farther than this in one go is a jump, not scrolling: the scene is shown at once */
 const LEAP = 1.5;
-/** A phone's address bar changes the height by less than this */
-const BAR = 130;
+/** A finger that moves farther than this scrolls. A tap can slip, too. */
+const SLIP = 10;
 
 const jumpTo = (top: number) => scrollTo({ top, behavior: 'instant' });
 const topOf = (el: Element) => el.getBoundingClientRect().top + scrollY;
@@ -42,8 +43,11 @@ function spotIn(scenes: Iterable<Element>): Spot | null {
 const belowThe = (journey: HTMLElement) => (journey.getBoundingClientRect().bottom > readingLine() ? null : spotIn(document.querySelectorAll('main section, footer')));
 const backTo = ({ scene, read }: Spot) => jumpTo(topOf(scene) + read * scene.getBoundingClientRect().height - readingLine());
 
+/** Every listener ends with its engine */
+type Until = { signal: AbortSignal };
+
 /** Tells whether the window is still the one that was measured, and calls back 120 ms after it isn't, or when a font arrives. */
-function watchWindow(changed: () => void, fonts: () => void) {
+function watchWindow(changed: () => void, fonts: () => void, until: Until) {
   const page = document.documentElement; // its size stays the same when someone zooms in with two fingers, innerWidth doesn't
   let w = page.clientWidth, h = page.clientHeight, timer = 0;
   // On a computer 100lvh follows the window at once, so there every change counts. `probe` is that height.
@@ -59,12 +63,12 @@ function watchWindow(changed: () => void, fonts: () => void) {
       w = page.clientWidth; h = page.clientHeight; lvh = probe.clientHeight;
     }, 120);
   };
-  addEventListener('resize', onResize);
+  addEventListener('resize', onResize, until);
   // Not only once: the second font comes when someone types “ő”. Chrome also says so when the window changes. Then `changed` is about to
   // measure, and has to be the first, or it couldn't tell where someone was.
   const onFonts = () => { if (!timer && same()) fonts(); };
-  document.fonts.addEventListener('loadingdone', onFonts);
-  return { same, stop() { clearTimeout(timer); removeEventListener('resize', onResize); document.fonts.removeEventListener('loadingdone', onFonts); } };
+  document.fonts.addEventListener('loadingdone', onFonts, until);
+  return { same, stop: () => clearTimeout(timer) };
 }
 
 const find = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;
@@ -88,7 +92,7 @@ const entries = () => (window as { navigation?: EventTarget }).navigation;
 
 /** The version standing still: words that fit, and a memory of where someone is. */
 export function standStill(root: HTMLElement, place: Place | null): Engine {
-  const blocks = blocksOf(root);
+  const blocks = blocksOf(root), end = new AbortController(), until = { signal: end.signal };
   const measure = () => { fitIdea(find(root, 'hero')); fitName(find(root, 'name')); };
   let here = place, spot: Spot | null = null;
   const track = () => {
@@ -102,14 +106,14 @@ export function standStill(root: HTMLElement, place: Place | null): Engine {
     const other = !view.same();
     measure();
     if (other && spot && scrollY > 0) backTo(spot);
-  }, measure);
+  }, measure, until);
   const first = requestAnimationFrame(track);
   measure();
   if (place) 'scene' in place ? backTo(place) : jumpTo(place.block && topOf(blocks[place.block]) - 24);
-  addEventListener('scroll', track, { passive: true });
+  addEventListener('scroll', track, { ...until, passive: true });
   return {
     measure,
-    stop() { cancelAnimationFrame(first); view.stop(); removeEventListener('scroll', track); return onPurpose(here); },
+    stop() { cancelAnimationFrame(first); view.stop(); end.abort(); return onPurpose(here); },
   };
 }
 
@@ -127,6 +131,7 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
   };
   const bars = [...project.querySelectorAll<HTMLElement>('[data-bar]')], taps = [...project.querySelectorAll<HTMLElement>('[data-pane] :is(button, summary)')];
 
+  const end = new AbortController(), until = { signal: end.signal };
   let geo!: Geo, top = 0, s = -1, target = 0, y = scrollY, below: Spot | null = null, loop = 0, last = 0;
   let toList: Flight | null = null, toName: Flight | null = null, now: Now | null = null;
   const written = new Map<HTMLElement, Map<string, string>>();
@@ -233,21 +238,30 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
     else if (!loop && s !== target) { last = 0; loop = requestAnimationFrame(tick); }
   }
 
-  let gliding = 0;
+  let gliding = 0, goal = 0, left = 0; // where the glide goes, and where it has left the page
   const halt = () => { cancelAnimationFrame(gliding); gliding = 0; };
   /** The keys that scroll. Their first step is too small to be noticed below. */
   const onKey = (e: KeyboardEvent) => { if (/^(Arrow|Page|Home|End| )/.test(e.key)) halt(); };
+  let down = [0, 0];
+  const onTouch = ({ type, touches: [{ clientX, clientY }] }: TouchEvent) => {
+    if (type === 'touchstart') down = [clientX, clientY];
+    else if (Math.hypot(clientX - down[0], clientY - down[1]) > SLIP) halt();
+  };
+  /** Many people tap twice. Under its copy the real card would answer the second tap, open the keyboard and hold the page. */
+  const onCard = (e: Event) => { if (gliding) { e.preventDefault(); e.stopPropagation(); } };
   function glide({ to, ms }: { to: number; ms: number }, done?: () => void) {
+    if (gliding && to === goal) return;
     halt();
     // Counted in screens, so a keyboard that closes and changes the window doesn't matter
     const from = (scrollY - top) / geo.H, start = performance.now();
-    let at = scrollY;
+    goal = to;
+    left = scrollY;
     const step = (t: number) => {
       // The scrollbar or a link has moved the page meanwhile, and that wins. Safari on the iPhone is off by a few pixels all by itself.
-      if (view.same() && Math.abs(scrollY - at) > 8) return halt();
+      if (view.same() && Math.abs(scrollY - left) > 8) return halt();
       const k = clamp((t - start) / ms);
       jumpTo(top + lerp(from, to, quad(k)) * geo.H);
-      at = scrollY;
+      left = scrollY;
       gliding = k < 1 ? requestAnimationFrame(step) : 0;
       if (k === 1) done?.();
     };
@@ -280,21 +294,26 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
 
   const view = watchWindow(() => {
     // The same scene in the new size
-    const at = (y - top) / geo.H;
+    const at = ((gliding ? scrollY : y) - top) / geo.H;
     measure();
-    if (y > top && !gliding) below ? backTo(below) : jumpTo(top + at * geo.H);
+    if (gliding || y > top) below ? backTo(below) : jumpTo(top + at * geo.H);
+    left = scrollY;
     settle();
-  }, measure);
+  }, measure, until);
   measure();
   place ??= isNew() ? named(root) : null;
   if (place) go(place);
   settle();
-  entries()?.addEventListener('currententrychange', onEntry);
-  addEventListener('hashchange', onHash);
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('wheel', halt, { passive: true });
-  addEventListener('touchstart', halt, { passive: true });
-  addEventListener('keydown', onKey);
+  entries()?.addEventListener('currententrychange', onEntry, until);
+  addEventListener('hashchange', onHash, until);
+  addEventListener('keydown', onKey, until);
+  const watching = { ...until, passive: true };
+  addEventListener('scroll', onScroll, watching);
+  addEventListener('wheel', halt, watching);
+  addEventListener('touchstart', onTouch, watching);
+  addEventListener('touchmove', onTouch, watching);
+  hero.addEventListener('mousedown', onCard, { ...until, capture: true });
+  hero.addEventListener('click', onCard, { ...until, capture: true });
 
   return {
     measure, glide, settle,
@@ -302,12 +321,7 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
       halt();
       cancelAnimationFrame(loop);
       view.stop();
-      entries()?.removeEventListener('currententrychange', onEntry);
-      removeEventListener('hashchange', onHash);
-      removeEventListener('scroll', onScroll);
-      removeEventListener('wheel', halt);
-      removeEventListener('touchstart', halt);
-      removeEventListener('keydown', onKey);
+      end.abort();
       delete root.dataset.atOnce;
       delete root.dataset.moving;
       wipe();

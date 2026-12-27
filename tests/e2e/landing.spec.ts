@@ -1,11 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { EXAMPLES, IDEA_MAX } from '@/content/examples';
 import { exportText } from '@/content/export';
 import { CAPTURE, EXPORT, FACTS_H2, NEXT, PANTRY, PARTS, PHOTO, PLAN, SAVED, VOICE, WHICH } from '@/content/landing';
 import { doneLabel, MVP, MVP_START, POST_MVP } from '@/content/project';
 import { projectCount, PROJECTS } from '@/content/projects';
 import { SITE } from '@/content/site';
-import { button, field, inView, isPinned, save, saved, settled, sideways, SIZES, watch } from './site';
+import { button, field, inView, isPinned, running, save, saved, settled, sideways, SIZES, watch } from './site';
 
 /* What the landing page does, standing still. It is the same page as the moving one, and faster to ask. */
 test.use({ contextOptions: { reducedMotion: 'reduce' }, colorScheme: 'light', viewport: SIZES.wide });
@@ -340,7 +340,7 @@ test.describe('moving, where windows are low or narrow', () => {
 
   test('the rings stay clear of what stands inside them', async ({ page }) => {
     await page.goto('/');
-    for (const [width, height] of [[1366, 540], [1920, 640], [1280, 520], [1024, 600], [1440, 900]]) {
+    for (const [width, height] of [[1366, 540], [1920, 640], [1280, 520], [1024, 600], [1440, 900], [932, 370], [832, 378], [667, 311], [390, 664], [360, 647], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const demo = page.locator('#voice canvas').locator('..');
       const farthest = await demo.evaluate(block => {
@@ -384,6 +384,82 @@ test.describe('moving, where windows are low or narrow', () => {
     }
   });
 
+  test('on its side a phone shows the napkin and its words in one view, and no word on the white', async ({ page }) => {
+    for (const [width, height] of [[568, 263], [667, 311], [832, 378], [890, 510]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('link', { name: CAPTURE.photo }).first().click();
+      const napkin = page.getByRole('img', { name: PHOTO.alt }), words = [page.getByRole('heading', { name: PHOTO.h2 }), page.getByText(PHOTO.sentence)];
+      for (const seen of [napkin, ...words]) await expect(seen, `${width} × ${height}`).toBeInViewport({ ratio: 0.99 });
+      const picture = (await napkin.boundingBox())!, left = await Promise.all(words.map(w => w.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; })));
+      expect.soft(Math.min(...left), `${width} × ${height}: the paper ends at 70% of the picture`).toBeGreaterThan(picture.x + picture.width * 0.7);
+    }
+  });
+
+  test('on its side a phone shows the parts in a size one can read, with room for the words beside them', async ({ page }) => {
+    await page.goto('/');
+    for (const [width, height] of [[601, 300], [667, 311], [750, 340], [832, 378], [932, 370], [1366, 500]]) {
+      await page.setViewportSize({ width, height });
+      for (const { h3 } of PARTS) {
+        const words = page.getByRole('heading', { name: h3 }).locator('..'), picture = words.locator('+ div');
+        const smallest = await picture.evaluate(el => Math.min(...[...el.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim()) && e.checkVisibility()).map(e => parseFloat(getComputedStyle(e).fontSize))));
+        expect.soft(smallest, `${h3} ${width} × ${height}`).toBeGreaterThanOrEqual(12);
+        expect.soft((await words.boundingBox())!.width, `${h3} ${width} × ${height}`).toBeGreaterThan(200);
+      }
+      expect.soft(await sideways(page), `${width} × ${height}`).toEqual([]);
+    }
+  });
+
+  test('the answers in the facts card keep their distance, however many lines they take', async ({ page }) => {
+    await page.goto('/');
+    for (const [width, height] of [[626, 730], [667, 311], [690, 700], [750, 340], [820, 1180], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const gaps = await page.getByRole('region', { name: FACTS_H2 }).getByRole('listitem').evaluateAll(rows => {
+        const boxes = rows.map(row => [...row.querySelectorAll('b, span')].map(e => e.getBoundingClientRect()));
+        return boxes.slice(1).map((row, i) => Math.min(...row.map(b => b.top)) - Math.max(...boxes[i].map(b => b.bottom)));
+      });
+      expect(gaps).toHaveLength(7);
+      expect.soft(Math.min(...gaps), `${width} × ${height}`).toBeGreaterThanOrEqual(18);
+    }
+  });
+
+  for (const [where, sizes] of [
+    ['upright', [[375, 548], [360, 647], [414, 715], [320, 513]]],
+    ['wide', [[667, 311], [832, 378], [932, 370], [1280, 520]]],
+    ['with the headline', [[390, 664], [393, 659], [402, 681]]],
+    ['with room for all of it', [[412, 783], [1440, 900]]],
+  ] as const) test(`the mic shows the whole demo and never half a headline: ${where}`, async ({ page }) => {
+    for (const [width, height] of sizes) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await settled(page);
+      await page.getByRole('link', { name: CAPTURE.mic }).click();
+      const stop = button(page, VOICE.stop), demo = page.locator('#voice canvas').locator('..');
+      await expect(stop, size).toBeFocused();
+      for (const part of [demo.getByText(VOICE.listening), demo.locator('[aria-hidden] span').first(), stop, demo.getByText(VOICE.note)]) await expect.soft(part, size).toBeInViewport({ ratio: 1 });
+      const { top, bottom } = await page.getByRole('heading', { name: VOICE.h2 }).evaluate(h => h.getBoundingClientRect().toJSON());
+      expect.soft(top >= 0 || bottom <= 0, `${size}: headline from ${top} to ${bottom}`).toBe(true);
+      if (where.startsWith('with')) expect.soft(top, `${size}: the headline is there`).toBeGreaterThanOrEqual(0);
+      const scene = await page.locator('#voice').evaluate(s => s.getBoundingClientRect().top);
+      if (where === 'with room for all of it') expect.soft(Math.abs(scene), `${size}: at the top of the scene`).toBeLessThan(1);
+    }
+  });
+
+  test('the mic starts the demo once, though it also starts by itself in view', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 548 });
+    await page.goto('/');
+    await running(page); // from then on the clock waits at 0:00
+    await settled(page);
+    const times = await page.locator('#voice canvas + p span:last-child').evaluateHandle(el => { const list: string[] = []; new MutationObserver(() => list.push(el.textContent!)).observe(el, { childList: true, characterData: true, subtree: true }); return list; });
+    await page.getByRole('link', { name: CAPTURE.mic }).click();
+    await expect.poll(() => times.jsonValue()).toContain('0:03');
+    expect((await times.jsonValue()).slice(0, 3), 'the clock never goes back').toEqual(['0:01', '0:02', '0:03']);
+    await button(page, VOICE.stop).click();
+    await page.waitForTimeout(600);
+    await expect(button(page, VOICE.play), 'and it stays stopped').toBeVisible();
+  });
+
   test('“Saved to Projects” leaves “Get Stash” free', async ({ page }) => {
     await page.setViewportSize({ width: 853, height: 900 });
     await page.goto('/');
@@ -396,5 +472,61 @@ test.describe('moving, where windows are low or narrow', () => {
     await expect(toast).toBeHidden();
     const hidden = (await toast.boundingBox())!;
     expect(hidden.y + hidden.height, 'and waits fully out of view').toBeLessThan(0);
+  });
+});
+
+test.describe('moving, on a phone', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: SIZES.phone, isMobile: true, hasTouch: true });
+  const middle = async (what: Locator) => { const box = (await what.boundingBox())!; return [box.x + box.width / 2, box.y + box.height / 2] as const; };
+
+  test('“Saved to Projects” comes up from below, and a second tap on “View” ends there', async ({ page }) => {
+    await page.goto('/');
+    await save(page).tap();
+    const toast = page.getByRole('status', { includeHidden: true }).filter({ hasText: SAVED.toast });
+    await expect(toast).toBeVisible();
+    await settled(page);
+    const box = (await toast.boundingBox())!, bar = (await page.getByRole('banner').boundingBox())!;
+    expect(box.y, 'the top bar is free').toBeGreaterThan(bar.y + bar.height);
+    expect(SIZES.phone.height - box.y - box.height, 'as far from the edge as elsewhere').toBeCloseTo(18, 0);
+    const [x, y] = await middle(button(page, SAVED.view));
+    // What a second tap would meet, frame by frame, in the 600 ms after the first
+    const met = await toast.locator('..').evaluateHandle((place, [x, y]) => {
+      const onToast: boolean[] = [];
+      addEventListener('click', () => {
+        const start = performance.now();
+        const look = () => {
+          if (performance.now() - start > 600) return;
+          onToast.push(place.contains(document.elementFromPoint(x, y)));
+          requestAnimationFrame(look);
+        };
+        look();
+      }, { once: true });
+      return onToast;
+    }, [x, y]);
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(700);
+    const hits = await met.jsonValue();
+    expect(hits.length).toBeGreaterThan(3);
+    expect(hits).not.toContain(false);
+    await expect(toast).toBeHidden();
+    expect((await toast.boundingBox())!.y, 'and waits fully out of view').toBeGreaterThan(SIZES.phone.height);
+  });
+
+  test('a quick second tap or click on the mode counts, too', async ({ page }) => {
+    const press = { tap: (x: number, y: number) => page.touchscreen.tap(x, y), click: (x: number, y: number) => page.mouse.click(x, y) };
+    for (const [how, at] of Object.entries(press)) {
+      for (const gap of [0, 100, 250]) {
+        await page.goto('/');
+        await button(modes(page), 'Auto').evaluate(b => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.waitForTimeout(100);
+        const [dark, light] = [await middle(button(modes(page), 'Dark')), await middle(button(modes(page), 'Light'))];
+        await at(...dark);
+        await page.waitForTimeout(gap);
+        await at(...light);
+        await expect(button(modes(page), 'Light'), `${how}, ${gap} ms later`).toHaveAttribute('aria-pressed', 'true');
+        await expectColours(page, LIGHT);
+        expect(await page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('theme')])).toEqual(['light', 'light']);
+      }
+    }
   });
 });

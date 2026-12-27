@@ -43,8 +43,8 @@ The browser tests need a build first, and a browser once: `npx playwright instal
 - `pages.spec.ts`: every page at 320, 390, 820, 1440 and 844 × 390, moving, standing still and without JavaScript, in light and dark. No complaints in the console, no request to another server, nothing that sticks out sideways, no jump while loading, nothing serious from axe, and everything you can tap is 44 × 44. Also addresses with a slash at the end, and which section the list on a text page marks.
 - `landing.spec.ts`: what the landing page does. Save, tick, filter, switch, copy.
 - `journey.spec.ts`: the landing page in motion, and the way out of it.
-- `loading.spec.ts`: late or missing scripts, and a slow connection.
-- `edges.spec.ts`: what only happens to somebody who does something odd. Other alphabets, a window that changes in the middle, 400% zoom, large text, contrast themes, paper, a key during a glide.
+- `loading.spec.ts`: late or missing scripts, a tap on Save before they are there, and a slow connection.
+- `edges.spec.ts`: what only happens to somebody who does something odd. Other alphabets, a window that changes in the middle, 400% zoom, large text, contrast themes, paper, a key or a second tap during a glide, an address bar that slides away, a keyboard that makes the window low.
 
 The tests find things by their role and name, and take the words from `content/`. When you change a text, the tests change with it.
 

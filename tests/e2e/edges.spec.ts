@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CAPTURE, EXPORT, PARTS, PHOTO, PLAN, SAVED, VOICE, WHICH, PANTRY } from '@/content/landing';
 import { MVP } from '@/content/project';
 import { FOOT } from '@/content/site';
-import { button, field, goTo, inView, isPinned, running, save, saved, SIZES } from './site';
+import { button, field, goTo, inView, isPinned, PAGES, running, save, saved, settled, sideways, SIZES } from './site';
 
 /* What only happens to somebody who does something odd: other alphabets, a window that changes, zoom, paper, a key in the wrong moment. */
 
@@ -192,6 +192,135 @@ test.describe('in motion', () => {
   });
 });
 
+test.describe('a phone in the hand', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: { width: 360, height: 647 }, isMobile: true, hasTouch: true });
+  const middle = async (what: ReturnType<typeof field>) => { const { x, y, width, height } = (await what.boundingBox())!; return [x + width / 2, y + height / 2] as const; };
+  /** A finger goes down, moves that far up and leaves */
+  const swipe = async (page: Page, pixels: number) => {
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart', [{ x: 180, y: 600 }]);
+    for (let i = 1; i <= 4; i++) await send('touchMove', [{ x: 180, y: 600 - (pixels * i) / 4 }]);
+    await send('touchEnd', []);
+  };
+  const arrives = async (page: Page, what: string) => {
+    await expect.poll(() => screens(page), what).toBeCloseTo(1.14, 1);
+    await expect(saved(page), what).toBeFocused();
+    await expect(page.getByRole('status'), what).toContainText(SAVED.toast);
+  };
+
+  for (const [what, ms] of [['Save', 60], ['Save', 700], ['the words', 250], ['the photo', 250], ['nothing', 500]] as const) {
+    test(`a second tap on ${what}, ${ms} ms after Save, doesn’t stop the page on its way`, async ({ page }) => {
+      await start(page, 'Soup');
+      const [x, y] = await middle(save(page));
+      const second = { Save: [x, y], 'the words': await middle(field(page)), 'the photo': await middle(page.getByRole('link', { name: CAPTURE.photo })), nothing: [20, 630] }[what];
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(ms);
+      await page.touchscreen.tap(second[0], second[1]);
+      await arrives(page, what);
+    });
+  }
+
+  test('a tap that slips doesn’t stop a glide, a finger that scrolls does', async ({ page }) => {
+    await start(page);
+    await save(page).tap();
+    await page.waitForTimeout(400);
+    await swipe(page, 6);
+    await arrives(page, 'slipped');
+
+    await start(page);
+    await save(page).tap();
+    await page.waitForTimeout(400);
+    await swipe(page, 80);
+    await page.waitForTimeout(1500);
+    expect(await screens(page), 'scrolled').toBeLessThan(0.9);
+    await expect(saved(page)).not.toBeFocused();
+  });
+
+  test('a second tap doesn’t stop a tab’s glide, but another tab wins', async ({ page }) => {
+    const tab = (i: number) => page.getByRole('link', { name: PARTS[i].tab, exact: true });
+    await start(page);
+    for (const [other, at] of [[null, 4.97], [2, 3.73]] as const) {
+      await goTo(page, 2.45);
+      const point = other === null ? [180, 110] as const : await middle(tab(other));
+      await tab(4).tap();
+      await page.waitForTimeout(150);
+      await page.touchscreen.tap(...point);
+      await expect.poll(() => screens(page)).toBeCloseTo(at, 1);
+      await page.waitForTimeout(300);
+      expect(await screens(page), 'and it stays').toBeCloseTo(at, 1);
+    }
+  });
+
+  test('the address bar never changes the version, turning the phone does', async ({ page }) => {
+    for (const [shown, away, pinned] of [[512, 568, false], [560, 512, true]] as const) {
+      await page.setViewportSize({ width: 360, height: shown });
+      await page.goto('/');
+      if (pinned) await running(page);
+      await page.waitForTimeout(300);
+      await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+      for (const height of [away, shown, away]) {
+        await page.setViewportSize({ width: 360, height });
+        await page.waitForTimeout(300);
+        expect(await isPinned(page), `${shown}, now ${height}`).toBe(pinned);
+        expect(await page.evaluate(() => scrollY), 'and the place').toBeGreaterThan(80);
+      }
+      await page.setViewportSize({ width: 720, height: 256 });
+      await expect.poll(() => isPinned(page), 'on its side').toBe(false);
+      await page.setViewportSize({ width: 360, height: 647 });
+      await expect.poll(() => isPinned(page), 'upright').toBe(true);
+    }
+  });
+
+  test('a keyboard that makes the window low changes neither the version nor the words, and Save stays in view', async ({ page }) => {
+    await start(page);
+    await field(page).tap();
+    for (const height of [370, 340]) {
+      await page.setViewportSize({ width: 360, height });
+      await page.waitForTimeout(300);
+      expect(await isPinned(page), `${height}`).toBe(true);
+      await field(page).fill('Soup finder');
+      await expect(save(page), `${height}`).toBeInViewport({ ratio: 1 });
+      const words = await field(page).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      expect(words, 'about as large as before').toBeGreaterThan(26);
+      expect(words).toBeLessThan(38);
+    }
+    await save(page).tap();
+    await page.waitForTimeout(250);
+    await page.setViewportSize({ width: 360, height: 647 }); // the keyboard leaves while the page glides
+    await arrives(page, 'saved');
+    expect(await isPinned(page)).toBe(true);
+    await expect(button(page, SAVED.view)).toBeVisible();
+  });
+
+  test('turning the phone with the keyboard open ends in the right version', async ({ page }) => {
+    await start(page);
+    await field(page).tap();
+    await page.setViewportSize({ width: 360, height: 370 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 720, height: 120 });
+    await expect.poll(() => isPinned(page), 'on its side').toBe(false);
+    await page.setViewportSize({ width: 360, height: 370 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 360, height: 647 });
+    await expect.poll(() => isPinned(page), 'upright, without the keyboard').toBe(true);
+  });
+
+  test('a low window shows Save in the first view, and the badge where there is room', async ({ page }) => {
+    for (const [width, height, badge] of [[360, 512, true], [320, 513, true], [466, 498, true], [300, 438, false], [260, 443, false]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const size = `${width} × ${height}`;
+      await expect.soft(save(page), size).toBeInViewport({ ratio: 1 });
+      await expect.soft(page.getByRole('heading', { level: 1 }), size).toBeInViewport({ ratio: 1 });
+      if (badge) await expect.soft(page.getByRole('link', { name: CAPTURE.badge }), size).toBeInViewport({ ratio: 1 });
+    }
+    await page.setViewportSize(SIZES.side);
+    await page.goto('/');
+    await expect(field(page), 'on its side the words are as large as the window allows').toHaveCSS('font-size', '46.8px');
+  });
+});
+
 test.describe('standing still', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' }, viewport: SIZES.wide });
 
@@ -246,8 +375,27 @@ test.describe('standing still', () => {
     }
   });
 
+  test('page zoom on a phone: nothing in the top bar touches the title, and no title is cut off', async ({ page }) => {
+    test.slow();
+    for (const path of PAGES.filter(p => p !== '/')) {
+      await page.goto(path);
+      for (const text of ['100%', '200%']) {
+        await page.evaluate(size => { document.documentElement.style.fontSize = size; }, text);
+        for (const size of [{ width: 300, height: 438 }, { width: 260, height: 443 }, { width: 240, height: 427 }]) {
+          await page.setViewportSize(size);
+          await settled(page);
+          const bar = await page.getByRole('banner').getByRole('link').evaluateAll(links => Math.max(...links.map(a => a.getBoundingClientRect().bottom)));
+          const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+          expect.soft(title.y - bar, `${path} at ${size.width}, text ${text}`).toBeGreaterThanOrEqual(8);
+          if (text === '100%') expect.soft(await sideways(page), `${path} at ${size.width}`).toEqual([]);
+        }
+      }
+    }
+  });
+
   test('zooming in keeps the place', async ({ page }) => {
     await page.goto('/');
+    await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-hero]')!.style.getPropertyValue('--k')); // from its first measuring on the page knows the place
     await h3(page, 2).evaluate(h => h.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.waitForTimeout(100);
     for (const [width, height] of [[720, 450], [480, 300], [360, 225]]) {

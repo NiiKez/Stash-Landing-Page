@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SITE } from '@/content/site';
 import { axe, countShifts, PAGES, SCHEMES, settled, shift, sideways, SIZES, tooSmall, watch, withoutScripts } from './site';
 
@@ -68,12 +68,16 @@ test('the head of every page: its own title, description and address', async ({ 
       const meta = (name: string) => document.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.getAttribute('content') ?? '';
       return {
         title: document.title, description: meta('description'), lang: document.documentElement.lang, canonical: document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href,
-        robots: [...document.querySelectorAll('meta[name="robots"]')].map(m => m.getAttribute('content')).join(), image: meta('og:image'),
+        robots: [...document.querySelectorAll('meta[name="robots"]')].map(m => m.getAttribute('content')).join(), image: meta('og:image'), banner: meta('apple-itunes-app'),
+        homeScreen: [meta('application-name'), meta('apple-mobile-web-app-title')], barless: document.querySelectorAll('meta[name$="web-app-capable"]').length,
       };
     });
     expect.soft(head.lang).toBe('en');
     expect.soft(head.title, path).toContain(SITE.name);
     expect.soft(head.description.length, `description of ${path}`).toBeGreaterThan(20);
+    expect.soft(head.banner, `the App Store banner on ${path}`).toBe(path === '/' || path === '/no-such-page' ? '' : `app-id=${SITE.appId}`);
+    expect.soft(head.homeScreen, 'the name on a home screen').toEqual([SITE.name, SITE.name]);
+    expect.soft(head.barless, 'and it opens in the browser').toBe(0);
     if (path === '/no-such-page') {
       expect.soft(head.robots).toContain('noindex');
       expect.soft(head.canonical).toBeUndefined();
@@ -143,6 +147,36 @@ test.describe('an address with a slash at the end', () => {
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new URL(path, SITE.url).href);
       expect(wrong).toEqual([]);
     });
+  }
+});
+
+test('on a text page the links in the top bar keep their distance from “Stash”, or go below it', async ({ page }) => {
+  await page.goto('/privacy');
+  await settled(page);
+  for (let width = 320; width <= 620; width += 3) {
+    await page.setViewportSize({ width, height: 700 });
+    const { beside, below } = await page.getByRole('banner').evaluate(bar => {
+      const words = (a: Element) => { const r = document.createRange(); r.selectNodeContents(a); return r.getBoundingClientRect(); };
+      const brand = words(bar.querySelector('a')!), first = words(bar.querySelector('nav a')!);
+      return { beside: first.left - brand.right, below: first.top - brand.bottom };
+    });
+    expect.soft(below > 0 || beside > 15.5, `${width}: ${Math.round(beside)} beside it`).toBe(true);
+  }
+});
+
+test('a heading that a link leads to takes the focus without a ring, a control keeps its ring', async ({ page }) => {
+  const ring = (what: Locator) => what.evaluate(e => { const s = getComputedStyle(e); return s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth); });
+  for (const path of ['/privacy', '/terms', '/support', '/delete-account']) {
+    await page.goto(path);
+    const last = (await sectionLinks(page).last().getAttribute('href'))!;
+    await page.goto('about:blank');
+    await page.goto(path + last);
+    const heading = page.locator(last);
+    await expect(heading).toBeFocused();
+    expect(await heading.evaluate(h => h.matches(':focus-visible')), 'the browser would draw one').toBe(true);
+    expect.soft(await ring(heading), path + last).toBe(0);
+    await page.keyboard.press('Tab');
+    expect.soft(await ring(page.locator(':focus')), 'the next stop').toBe(3);
   }
 });
 

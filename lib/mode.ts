@@ -47,8 +47,18 @@ export function setMode(mode: Mode) {
     else localStorage.setItem(KEY, mode);
   } catch { /* storage is blocked: the choice holds until the page is closed */ }
   const apply = () => flushSync(() => applyMode(mode));
-  if (document.startViewTransition && !calm()) document.startViewTransition(apply).ready.catch(() => { /* a second click came sooner; the mode is applied all the same */ });
-  else apply();
+  if (!document.startViewTransition || calm()) return apply();
+  const fade = document.startViewTransition(apply);
+  fade.ready.catch(() => { /* a second click came sooner; the mode is applied all the same */ });
+  const press = () => { fade.skipTransition(); addEventListener('click', pass, { capture: true, once: true }); };
+  addEventListener('pointerdown', press, true);
+  fade.finished.finally(() => removeEventListener('pointerdown', press, true));
+}
+
+/** While the page cross-fades, a picture of it lies on top, and <html> gets every tap and click. So a press ends the fade.
+    A finger then finds the button by itself. A mouse has already pressed on <html>, so its click is passed on. */
+function pass(e: MouseEvent) {
+  if (e.target === document.documentElement) document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('a, button')?.click();
 }
 
 /** Other open tabs follow. */
