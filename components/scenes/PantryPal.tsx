@@ -15,7 +15,7 @@ export function PantryPal() {
           <ModeSwitch label={PANTRY.switch} />
         </div>
       </div>
-      <Strip label={PANTRY.strip}>
+      <Strip label={PANTRY.strip} back={PANTRY.back} next={PANTRY.next}>
         {PANTRY_SHOTS.map(name => <Shot key={name} name={name} sizes="(max-width: 900px) 322px, 28vw" className={css.shot} />)}
       </Strip>
     </section>

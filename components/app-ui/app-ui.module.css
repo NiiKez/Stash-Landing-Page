@@ -95,6 +95,22 @@
 .post li:last-child { padding-bottom: calc(20 * var(--u)); }
 .post li span { color: var(--text3); font-weight: 400; }
 
+/* On the pinned stage of a wide window nobody can scroll to the rest of a card, so all of them are at most 395 high: tools stand in pairs,
+   rows are closer, and while Post-MVP is open the MVP list folds up to its head. */
+@media (min-aspect-ratio: 1/1) and (min-width: 600.02px) {
+  :global(.run) .stack li { height: calc(44 * var(--u)); }
+  :global(.run) .stack dt { line-height: calc(44 * var(--u)); }
+  :global(.run) .stack dd ul { display: grid; grid-template-columns: 1fr 1fr; }
+  :global(.run) .pills { margin-bottom: calc(10 * var(--u)); }
+  :global(.run) .pills span { height: calc(36 * var(--u)); }
+  :global(.run) .link { margin-bottom: calc(9 * var(--u)); }
+  :global(.run) .link .card { min-height: 0; padding-block: calc(9 * var(--u)); }
+  :global(.run) .why { padding: calc(27 * var(--u)) calc(18 * var(--u)) calc(8 * var(--u)) calc(64 * var(--u)); }
+  :global(.run) .feature { min-height: max(44px, calc(52 * var(--u))); padding-block: calc(14 * var(--u)); }
+  :global(.run) .post summary { min-height: max(44px, calc(60 * var(--u))); }
+  :global(.run) .features:has(.post[open]) > .card:first-child ul { display: none; }
+}
+
 /* A screen of the app: just another card */
 .screen { position: relative; flex: none; overflow: hidden; width: calc(402 * var(--u)); aspect-ratio: 402 / 874; border-radius: calc(44 * var(--u)); background: var(--canvas); box-shadow: var(--screen-ring), var(--e2x); }
 .screen img { width: 100%; height: 100%; object-fit: cover; }

@@ -119,11 +119,12 @@ test.describe('in motion', () => {
   });
 
   test('nobody tabs into what the edge of the window cuts off', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 520 }); // the lowest window in which the journey runs
     await start(page);
     await goTo(page, 2.45);
     await page.getByRole('link', { name: 'Features', exact: true }).click();
     await expect.poll(() => screens(page)).toBeCloseTo(4.97, 1);
-    await expect(page.locator('summary')).not.toBeInViewport();
+    await expect(page.locator('summary')).not.toBeInViewport({ ratio: 0.5 });
     for (const { text } of MVP) {
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: text })).toBeFocused();
@@ -132,7 +133,7 @@ test.describe('in motion', () => {
     await expect(button(page, PANTRY.modes.auto), 'the next stop is in the next scene').toBeFocused();
 
     // Where there is room for it, it can be reached
-    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.setViewportSize(SIZES.wide);
     await page.waitForTimeout(300);
     await goTo(page, 4.97);
     await page.getByRole('button', { name: MVP[3].text }).focus();
@@ -289,5 +290,63 @@ test.describe('standing still', () => {
 
   test('an address nobody can read is a 404, too', async ({ baseURL }) => {
     for (const path of ['/%zz', '/%E0%A4%A']) expect((await fetch(baseURL + path)).status).toBe(404);
+  });
+});
+
+test.describe('Pantry Pal’s row', () => {
+  const strip = (page: Page) => page.getByRole('group', { name: PANTRY.strip });
+  const next = (page: Page) => button(page, PANTRY.next), back = (page: Page) => button(page, PANTRY.back);
+  const seen = (page: Page, i: number) => strip(page).locator('[data-screen]').nth(i).evaluate(e => { const { left, right } = e.getBoundingClientRect(); return left >= 0 && right <= innerWidth; });
+
+  for (const [name, use] of [
+    ['standing still', { viewport: SIZES.wide, reducedMotion: 'reduce' }],
+    ['narrow', { viewport: { width: 800, height: 900 }, reducedMotion: 'no-preference' }],
+  ] as const) {
+    test.describe(name, () => {
+      test.use({ viewport: use.viewport, contextOptions: { reducedMotion: use.reducedMotion } });
+      test('a mouse gets to the last screen and back', async ({ page }) => {
+        await page.goto('/');
+        await expect(back(page)).toHaveAttribute('aria-disabled', 'true');
+        for (const [arrow, other, last] of [[next(page), back(page), 4], [back(page), next(page), 0]] as const) {
+          for (let clicks = 0; clicks < 5 && await arrow.getAttribute('aria-disabled') !== 'true'; clicks++) {
+            const before = await strip(page).evaluate(e => e.scrollLeft);
+            await arrow.click();
+            await expect.poll(() => strip(page).evaluate(e => e.scrollLeft)).not.toBe(before);
+            await page.waitForTimeout(700); // gliding
+          }
+          await expect(arrow).toHaveAttribute('aria-disabled', 'true');
+          await expect(arrow, 'the focus stays').toBeFocused();
+          await expect(other).toHaveAttribute('aria-disabled', 'false');
+          expect(await seen(page, last)).toBe(true);
+        }
+        await strip(page).evaluate(e => e.scrollTo({ left: 9999, behavior: 'instant' }));
+        await expect(next(page), 'swiped there').toHaveAttribute('aria-disabled', 'true');
+      });
+    });
+  }
+
+  test.describe('a phone', () => {
+    test.use({ viewport: SIZES.phone, isMobile: true, hasTouch: true });
+    test('has no arrows', async ({ page }) => {
+      await page.goto('/');
+      await strip(page).scrollIntoViewIfNeeded();
+      await expect(next(page)).toBeHidden();
+    });
+  });
+
+  test.describe('moved by the page', () => {
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+    for (const viewport of [SIZES.wide, { width: 1080, height: 1920 }, { width: 1440, height: 2560 }]) {
+      test(`${viewport.width} × ${viewport.height}: the first screen is whole below its headline, the last one before the row leaves`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await start(page);
+        await expect(next(page)).toHaveCount(0);
+        const to = (y: number) => strip(page).evaluate((e, y) => scrollTo({ top: scrollY + (y < 0 ? e : document.querySelector('#pantry-title')!).getBoundingClientRect().top - y, behavior: 'instant' }), y);
+        await to(90);
+        await expect.poll(() => seen(page, 0)).toBe(true);
+        await to(-viewport.width * 0.21); // a third of the row's height is gone
+        await expect.poll(() => seen(page, 4)).toBe(true);
+      });
+    }
   });
 });

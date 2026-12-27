@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EXAMPLES } from '@/content/examples';
 import { CAPTURE, EXPORT, PARTS, PLAN, SAVED, VOICE } from '@/content/landing';
-import { MVP } from '@/content/project';
+import { MVP, POST_MVP } from '@/content/project';
 import { FOOT } from '@/content/site';
-import { button, field, goTo, inView, isPinned, running, save, saved, sideways, SIZES, watch } from './site';
+import { button, field, goTo, inView, isPinned, running, save, saved, settled, sideways, SIZES, watch } from './site';
 
 /* The landing page in motion. Positions are counted in windows from the top. */
 test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: SIZES.wide });
@@ -211,4 +211,52 @@ test('nothing moves forever', async ({ page }) => {
   await expect(button(page, VOICE.play)).toBeVisible();
   await expect(page.getByText(VOICE.gotIt, { exact: true })).toBeVisible();
   await expect.poll(moving).toBe(0);
+});
+
+/** What of an element the window cuts off, with some air below */
+const cutOff = (page: Page, i: number) => page.locator('[data-pane]').nth(i).evaluate(pane => [...pane.lastElementChild!.querySelectorAll('li, p, summary, button')]
+  .filter(el => { const { top, bottom } = el.getBoundingClientRect(); return el.checkVisibility() && (top < 0 || bottom > innerHeight - 12); }).map(el => el.textContent));
+
+for (const [width, height] of [[1366, 625], [1440, 900], [1920, 945], [2560, 1440], [820, 1180]]) {
+  test(`${width} × ${height}: every part is there in full, and Post-MVP opens`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await running(page);
+    for (const [i, at] of STOPS.entries()) {
+      await goTo(page, at);
+      await expect.poll(() => inView(part(page, i))).toBe(true);
+      expect.soft(await cutOff(page, i), `part ${i + 1}`).toEqual([]);
+    }
+    await goTo(page, 4.97);
+    await expect.poll(() => inView(part(page, 4))).toBe(true);
+    await settled(page);
+    const later = page.locator('summary'), last = page.locator('details').getByText(POST_MVP[2].text);
+    await later.click();
+    await expect(last).toBeVisible();
+    expect(await cutOff(page, 4), 'also while it is open').toEqual([]);
+    await later.press('Enter');
+    await expect(last).toBeHidden();
+    await expect(page.getByRole('button', { name: MVP[3].text })).toBeVisible();
+    const size = await later.evaluate(el => ({ high: el.getBoundingClientRect().height, text: parseFloat(getComputedStyle(el.querySelector('span')!).fontSize) }));
+    expect(size.high).toBeGreaterThanOrEqual(44);
+    expect(size.text, 'the smallest text').toBeGreaterThanOrEqual(12);
+  });
+}
+
+test('another address while the page is open leads to that part, and Back to where someone was', async ({ page }) => {
+  const name = (hash: string) => page.evaluate(h => { location.hash = h; }, hash);
+  await page.goto('/');
+  await running(page);
+  await name('#part-notes');
+  await expect.poll(() => screens(page)).toBeCloseTo(3.73, 1);
+  await expect.poll(() => inView(part(page, 2))).toBe(true);
+  await name('#saved');
+  await expect.poll(() => screens(page)).toBeCloseTo(1.14, 1);
+  await goTo(page, 4.4);
+  await name('#voice');
+  await expect(page.getByRole('heading', { name: VOICE.h2 })).toBeInViewport();
+  await page.goBack();
+  await expect.poll(() => screens(page), 'not where #saved leads').toBeCloseTo(4.4, 1);
+  await page.waitForTimeout(200);
+  expect(await screens(page), 'and it stays').toBeCloseTo(4.4, 1);
 });

@@ -31,7 +31,10 @@ export function radius(ring: number, a: number, { time, level }: Pick<Sound, 'ti
   const k = share(ring);
   return 0.86 + 0.3 * k ** 1.25 + wave(a, time, k) * (0.008 + level * (0.03 + 0.12 * k));
 }
-export const line = (ring: number) => (ring === STRONG ? { width: 2.4, alpha: 1 } : { width: 1, alpha: 0.42 * (1 - share(ring)) ** 1.3 + 0.05 });
+/** Browsers draw a line of up to one pixel of the canvas about ten times faster than a wider one, and there are 29 of them in every frame.
+    So on a sharp screen the fine rings stay that thin and get brighter instead. 0.99, or rounding could lift them over the pixel. */
+export const line = (ring: number, ratio = 1) => (ring === STRONG ? { width: 2.4, alpha: 1 }
+  : { width: 0.99 / Math.max(1, ratio), alpha: (0.42 * (1 - share(ring)) ** 1.3 + 0.05) * Math.max(1, ratio) });
 /** Twice as sharp at most, and never more than 4096 across, which is where iPhones stop. */
 export const pixelRatio = (size: number, screen: number) => Math.min(2, screen || 1, 4096 / size);
 
@@ -45,7 +48,7 @@ function paint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, size: n
   ctx.strokeStyle = '#FFFFFF';
   const middle = size / 2, R = size / ROOM;
   for (let ring = RINGS - 1; ring >= 0; ring--) {
-    const { width, alpha } = line(ring);
+    const { width, alpha } = line(ring, ratio);
     ctx.beginPath();
     for (const { a, x, y } of ANGLES) {
       const r = R * radius(ring, a, sound);

@@ -1,4 +1,4 @@
-// Serves out/ the way GitHub Pages does: /privacy is privacy.html even though a folder privacy/ exists, unknown addresses get 404.html.
+// Serves out/ the way GitHub Pages does: /privacy is privacy.html even though a folder privacy/ exists, /privacy/ is privacy/index.html, unknown addresses get 404.html.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';

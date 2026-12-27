@@ -20,7 +20,9 @@ if (!isDate) problems.push(`SITE.privacyUpdated in content/site.ts is “${date}
 else if (date > today) problems.push(`SITE.privacyUpdated is ${date}, and that is in the future.`);
 
 // Pages and files
-const PAGES = ['index', 'privacy', 'terms', 'support', 'delete-account', 'impressum', '404'].map(name => `${name}.html`);
+const TEXT_PAGES = ['privacy', 'terms', 'support', 'delete-account', 'impressum'];
+// The text pages twice: /privacy/ with a slash at the end is a file of its own, see scripts/after-build.mjs
+const PAGES = ['index.html', '404.html', ...TEXT_PAGES.flatMap(name => [`${name}.html`, `${name}/index.html`])];
 const FILES = ['icon.svg', 'favicon.png', 'apple-touch-icon.png', 'og.png', 'robots.txt', 'sitemap.xml', 'napkin.webp', 'app-store-badge-black.svg', 'app-store-badge-white.svg', 'licences.txt'];
 const SHOTS = ['overview', 'stack', 'links', 'features', 'notes', 'export'].flatMap(name => ['light', 'dark'].flatMap(mode => SHOT_WIDTHS.map(width => `shots/${name}-${mode}-${width}.webp`)));
 

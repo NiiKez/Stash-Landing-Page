@@ -129,3 +129,77 @@ test('every link and file on this site leads somewhere', async ({ page, request 
   const sitemap = await (await request.get('/sitemap.xml')).text();
   for (const path of PAGES.filter(p => p !== '/no-such-page')) expect(sitemap).toContain(`<loc>${new URL(path, SITE.url).href}</loc>`);
 });
+
+test.describe('an address with a slash at the end', () => {
+  for (const path of PAGES.filter(p => p !== '/' && p !== '/no-such-page')) {
+    test(`${path}/ is the same page`, async ({ page, request }) => {
+      const { wrong } = watch(page);
+      const plain = await request.get(path, { maxRedirects: 0 });
+      expect(plain.status(), 'without the slash it answers itself').toBe(200);
+      const response = await page.goto(`${path}/`);
+      expect(response!.status()).toBe(200);
+      expect(await response!.text()).toBe(await plain.text());
+      await settled(page);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new URL(path, SITE.url).href);
+      expect(wrong).toEqual([]);
+    });
+  }
+});
+
+const sectionLinks = (page: Page) => page.locator('nav li a[href^="#"]');
+const marked = (page: Page) => page.locator('nav li a[aria-current="location"]');
+
+test.describe('the section list marks the section that was asked for', () => {
+  // From a phone to a very tall monitor, where the last sections can't come to the top
+  for (const [width, height] of [[390, 844], [853, 1080], [1920, 1080], [3840, 2160]]) {
+    test(`${width} × ${height}`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      for (const path of ['/privacy', '/terms', '/support', '/delete-account']) {
+        await page.goto(path);
+        const hashes = await sectionLinks(page).evaluateAll(links => links.map(a => a.getAttribute('href')!));
+        for (const hash of hashes) {
+          await page.goto('about:blank');
+          await page.goto(`${path}${hash}`);
+          await expect.soft(marked(page), `${path}${hash}, opened`).toHaveAttribute('href', hash);
+        }
+        for (const hash of hashes) {
+          await page.locator(`nav li a[href="${hash}"]`).click();
+          await expect.soft(marked(page), `${path}${hash}, clicked`).toHaveAttribute('href', hash);
+        }
+        // Back to the one before, then away from it
+        await page.goBack();
+        await expect.soft(marked(page), `${path}, back`).toHaveAttribute('href', hashes.at(-2)!);
+        await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await expect.soft(marked(page).and(page.locator(`[href="${hashes.at(-2)}"]`)), `${path}, scrolled away`).toHaveCount(0);
+      }
+    });
+  }
+});
+
+test('the row of section names shows that there is more, and all of the name with the focus', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, path] of [[853, '/privacy'], [390, '/privacy'], [320, '/terms']] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const row = page.locator('nav ol:has(a[href^="#"])');
+    /** How far the row fades at its two ends */
+    const fades = () => row.evaluate(el => ['--before', '--after'].map(name => parseFloat(el.style.getPropertyValue(name))));
+    await expect.poll(fades, `${path} at ${width}, at its start`).toEqual([0, 32]);
+    const links = await sectionLinks(page).all();
+    await links[0].focus();
+    for (const [i, link] of links.entries()) {
+      if (i) await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
+      // The ring is 3 wide and stands 4 away
+      const inside = async () => {
+        const [box, [before, after]] = [(await link.boundingBox())!, await fades()];
+        return box.x - 7 >= before && box.x + box.width + 7 <= width - after;
+      };
+      await expect.poll(inside, `${path} at ${width}, name ${i + 1}`).toBe(true);
+    }
+    await expect.poll(fades, `${path} at ${width}, at its end`).toEqual([32, 0]);
+  }
+});

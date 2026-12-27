@@ -40,6 +40,8 @@ export const PANTRY = {
   h2: 'Pantry Pal began as one line, too.',
   sentence: 'Here it is in the app, light or dark like your phone.',
   strip: 'Five screens of Pantry Pal',
+  back: 'Previous screen',
+  next: 'Next screen',
   switch: 'Appearance of this page',
   modes: { auto: 'Auto', light: 'Light', dark: 'Dark' },
 };
