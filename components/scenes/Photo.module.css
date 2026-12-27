@@ -5,11 +5,14 @@
 .words h2 { max-width: 6.6em; margin-left: auto; } /* always two lines: one would reach the white napkin */
 .words p { margin-top: 22px; color: var(--black-text); }
 @media (min-aspect-ratio: 5/2) and (min-height: 600px) { .words { margin-right: calc(100vw - 250svh); } } /* on the widest screens they stay near the picture */
-@media (max-width: 900px) {
+/* The words go below the picture. Not on a phone on its side: that would be two windows high, and the link to the scene has to show both. */
+@media (max-width: 900px) and (min-height: 520px), (max-width: 539.98px) {
   .scene { display: block; padding: 0 0 90px; }
   .scene figure { max-width: none; }
   .scene img { aspect-ratio: 5 / 4; border-radius: 0; }
   .words { margin-top: 28px; padding: 0 var(--g); text-align: left; }
   .words h2 { max-width: none; }
 }
-@media (max-width: 600px) { .scene img { aspect-ratio: 1; object-position: 38% 50%; } }
+@media (max-width: 600px) and (min-height: 520px), (max-width: 539.98px) { .scene img { aspect-ratio: 1; object-position: 38% 50%; } }
+/* There the words need more room than the dark part of the picture has */
+@media (min-width: 540px) and (max-width: 900px) and (max-height: 519.98px) { .scene figure { max-width: min(62vw, calc(1.6 * (100svh - 48px))); } }

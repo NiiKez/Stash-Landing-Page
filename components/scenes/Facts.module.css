@@ -3,7 +3,7 @@
 .card { --side: clamp(22px, 3.6vw, 54px); padding: clamp(12px, 1.8vw, 26px) 0; background: var(--card-bg); border-radius: var(--r-facts); box-shadow: var(--e2x); }
 .row {
   display: grid; grid-template-columns: auto minmax(0, .8fr) minmax(0, 1fr) 28px; align-items: center; gap: clamp(16px, 2vw, 30px);
-  min-height: clamp(72px, 7.4vw, 112px); padding: 0 var(--side);
+  min-height: clamp(72px, 7.4vw, 112px); padding: 10px var(--side);
 }
 .icon { width: clamp(26px, 2.4vw, 36px); height: clamp(26px, 2.4vw, 36px); color: var(--text2); }
 .row span { color: var(--text2); text-wrap: pretty; }

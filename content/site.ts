@@ -1,7 +1,10 @@
+const APP_ID = '6829719721';
+
 export const SITE = {
   url: 'https://stash.prodstack.live',
   name: 'Stash',
-  appStore: 'https://apps.apple.com/app/id6829719721',
+  appId: APP_ID,
+  appStore: `https://apps.apple.com/app/id${APP_ID}`,
   year: new Date().getFullYear(), // the year of the build
   /** The “Last updated” date of the privacy policy. Change it whenever the policy changes. */
   privacyUpdated: '2026-12-27',

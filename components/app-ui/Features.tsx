@@ -21,7 +21,7 @@ export function Features({ heading: H = 'h4' }: { heading?: 'h3' | 'h4' }) {
                 <span className={css.box}><Icon name="check" /></span>
                 <span className={css.name}>
                   <span>{feature.text}</span>
-                  {feature.sub && <small>{feature.sub.filter(s => s.done).length} of {feature.sub.length}</small>}
+                  {feature.sub && <>{' '}<small>{feature.sub.filter(s => s.done).length} of {feature.sub.length}</small></>}
                 </span>
                 <span className={css.estimate}>{feature.estimate}</span>
               </button>

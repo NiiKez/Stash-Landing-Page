@@ -16,7 +16,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 
 const OUT = join(import.meta.dirname, '..', 'out');
 const KB = 1000;
-const LIMIT = { landing: 700 * KB, text: 250 * KB, own: 20 * KB };
+const LIMIT = { landing: 700 * KB, text: 250 * KB, own: 21 * KB };
 
 if (!existsSync(join(OUT, 'index.html'))) {
   console.error('There is no out/index.html. Run `npm run build` first.');

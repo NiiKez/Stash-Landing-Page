@@ -90,7 +90,7 @@ export function VoiceDemo() {
   }, [still]);
 
   return (
-    <div ref={demo} className={css.demo}>
+    <div ref={demo} className={css.demo} data-demo>
       <canvas ref={canvas} aria-hidden="true" hidden={still} />
       <p className={css.head}><span>{over ? VOICE.gotIt : VOICE.listening}</span><span className={css.time}>{clock(moment.seconds)}</span></p>
       <p className="sr">{VOICE.spoken}</p>

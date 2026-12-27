@@ -10,8 +10,9 @@
 .nav a[data-main] { font-weight: 600; }
 @media (hover: hover) { .nav a:hover { color: var(--ink); } }
 
-/* A text page has the room for two rows. */
+/* A text page has the room for two rows. One row is for windows with 16 or more between “Stash” and the first link. */
 :global(body):has(:global(main[data-text])) :is(.bar, .nav) { flex-wrap: wrap; }
+:global(body):has(:global(main[data-text])) .bar { column-gap: 16px; }
 :global(body):has(:global(main[data-text])) .nav { margin-left: -14px; }
 :global(body):has(:global(main[data-text])) .brand { font-size: var(--fs-brand); }
 :global(body):has(:global(main[data-text])) .nav a { font-size: var(--fs-nav); }
@@ -23,5 +24,8 @@
   .nav a { padding: 0 9px; font-size: min(var(--fs-nav), 4.6vw); }
   :global(body):not(:has(:global(main[data-text]))) .nav a:last-child { display: none; }
   :global(body):has(:global(main[data-text])) .nav { margin-left: -9px; }
+  /* Page zoom and large text give it more rows. So it isn't on top of the text page but above it, 120 high and more where the rows need it. */
+  :global(body):has(> .bar ~ :global(main[data-text])) { display: grid; grid-template: minmax(max(120px, 7.5rem), auto) / minmax(0, 1fr); }
+  :global(body):has(:global(main[data-text])) .bar { position: relative; align-self: start; margin-bottom: 16px; }
 }
 @media (max-width: 359px) { :global(body):not(:has(:global(main[data-text]))) .nav a:nth-last-child(2) { display: none; } }

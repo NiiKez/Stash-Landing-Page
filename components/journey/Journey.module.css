@@ -38,7 +38,7 @@
 @media (forced-colors: active) { .tabs b { background: CanvasText; } }
 .count { color: var(--text2); white-space: nowrap; }
 
-.pane { display: grid; grid-template-columns: minmax(0, 1fr) calc(490 * var(--u)); gap: clamp(24px, 4vw, 64px); align-items: start; margin-top: clamp(20px, 4.6vh, 44px); }
+.pane { display: grid; grid-template-columns: minmax(0, 1fr) min(490 * var(--u), 57%); gap: clamp(24px, 4vw, 64px); align-items: start; margin-top: clamp(20px, 4.6vh, 44px); }
 .words h3 { max-width: 8.6em; }
 .words p { max-width: 24em; margin-top: clamp(12px, 2.4vh, 24px); color: var(--text2); }
 .picture { min-width: 0; }
@@ -67,7 +67,7 @@
 
 /* The journey: one stage, as high as the window without Safari's bars, and everything on top of each other */
 :global(.run) .journey { height: calc(100lvh * var(--screens)); }
-:global(.run) .stage { position: sticky; top: 0; height: 100lvh; overflow: clip; contain: strict; }
+:global(.run) .stage { position: sticky; top: 0; height: 100lvh; overflow: clip; contain: strict; container-type: size; }
 :global(.run) .saved, :global(.run) .project { position: absolute; inset: 0; visibility: hidden; padding-bottom: 0; }
 :global(.run) .saved { padding-top: clamp(84px, 11.5vh, 110px); grid-template-rows: 100%; }
 :global(.run) .say { align-self: end; padding-bottom: clamp(30px, 6.4vh, 64px); }
@@ -105,7 +105,14 @@
 @media (max-aspect-ratio: 1/1), (max-width: 600px) {
   :global(.run) .saved { padding-top: 84px; grid-template-rows: auto auto; align-content: start; }
   :global(.run) .say { align-self: start; padding-bottom: 0; }
-  :global(.run) .pane { grid-template-rows: auto auto; align-content: start; margin-top: clamp(20px, 3.4vh, 40px); }
+  /* The part ends above the address bar, also while it is there. Only the features need to know. */
+  :global(.run) .pane { grid-template-rows: auto minmax(0, 1fr); bottom: calc(100lvh - 100dvh + 10px); margin-top: clamp(20px, 3.4vh, 40px); }
+  :global(.run) .picture { align-self: stretch; }
+}
+@media (max-width: 600px) {
+  /* Low phones: less above and around the words, and on narrow ones the headlines still take one line */
+  :global(.run) .project { --room: clamp(66px, 11.6vh, 120px); --air: min(3.4vh, max(12px, 8vh - 36px)); }
+  :global(.run) .pane { --fs-pane: min(30px, 8.2vw); gap: var(--air); margin-top: var(--air); }
 }
 
 /* While the card travels, what moves as a whole gets a layer of its own, so a frame only has to draw the card again.
