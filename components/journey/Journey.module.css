@@ -71,7 +71,7 @@
 :global(.run) .saved, :global(.run) .project { position: absolute; inset: 0; visibility: hidden; padding-bottom: 0; }
 :global(.run) .saved { padding-top: clamp(84px, 11.5vh, 110px); grid-template-rows: 100%; }
 :global(.run) .say { align-self: end; padding-bottom: clamp(30px, 6.4vh, 64px); }
-:global(.run) .project { z-index: 3; display: flex; flex-direction: column; }
+:global(.run) .project { --u: var(--u-pinned); z-index: 3; display: flex; flex-direction: column; }
 :global(.run) .panes { position: relative; flex: 1; }
 :global(.run) .pane {
   position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: translateX(70px);
@@ -95,7 +95,11 @@
 .flight > span { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 600.02px) {
-  :global(.run) .pane { align-items: stretch; grid-template-rows: 100%; }
+  /* Low windows: less above the cards */
+  :global(.run) .project { padding-top: clamp(64px, 11.2vh, 80px); }
+  :global(.run) .pane {
+    align-items: stretch; grid-template: 100% / minmax(0, 1fr) clamp(490 * var(--u), 34vw, 600 * var(--u)); margin-top: clamp(14px, 8vh - 32px, 44px);
+  }
   :global(.run) .words { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: clamp(24px, 4.6vh, 46px); }
 }
 @media (max-aspect-ratio: 1/1), (max-width: 600px) {

@@ -4,7 +4,7 @@ export const SITE = {
   appStore: 'https://apps.apple.com/app/id6829719721',
   year: new Date().getFullYear(), // the year of the build
   /** The “Last updated” date of the privacy policy. Change it whenever the policy changes. */
-  privacyUpdated: '2026-12-26',
+  privacyUpdated: '2026-12-27',
 } as const;
 
 /** On phones the landing page leaves out the last one, and on very narrow ones the last two. The footer has them all. */

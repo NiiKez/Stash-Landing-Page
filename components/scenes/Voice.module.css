@@ -1,6 +1,6 @@
-/* --r is the radius of the rings. The scene is a full page of black, so a link to it lands exactly on its edge. */
+/* --r is the radius of the rings. In a low window it stops shrinking where they would reach the text inside, which grows with the width. The scene is a full page of black, so a link to it lands exactly on its edge. */
 .scene {
-  --r: min(34vw, 58vh);
+  --r: min(34vw, max(58vh, 8 * var(--fs-spoken)));
   position: relative; isolation: isolate; overflow: clip; scroll-margin-top: -24px;
   display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); align-items: center;
   min-height: max(100svh, 680px); padding: clamp(70px, 10vh, 110px) var(--g);
@@ -17,6 +17,7 @@
 .spoken span { transition: color .3s; }
 .spoken .old { color: var(--black-old); }
 .spoken .unsaid { visibility: hidden; }
+@media print { .spoken .unsaid { visibility: visible; } }
 .foot { display: flex; align-items: center; gap: 18px; }
 .foot p { max-width: 9.5em; color: var(--black-quiet); }
 

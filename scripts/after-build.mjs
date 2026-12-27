@@ -1,13 +1,16 @@
-/* Runs at the end of `npm run build` and corrects two things Next gets wrong in the files it writes. Once Next does them right by
-   itself, this changes nothing and can go.
+/* Runs at the end of `npm run build`. It corrects two things Next gets wrong in the files it writes, and adds one that GitHub Pages
+   needs. Once Next does the first two right by itself, they change nothing and can go. The third has to stay.
 
    1. The font. Next tells the browser to fetch it at once on every page but the 404, because it looks the font up under another name
       there than it saved it. Without that the text is painted in a system font first and jumps when ours arrives. So the 404 gets the
       same tag as the landing page.
    2. The stylesheet of the 404. Next has every page fetch it ahead, in case the page turns out not to exist. A page that is a plain
       file always exists, so that is 8 KB for nothing, and Chrome says so in the console. The hint stands twice: as a tag, and as a
-      line in the data for React, which would put the tag back. */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+      line in the data for React, which would put the tag back.
+   3. Addresses with a slash at the end. GitHub Pages answers /privacy with privacy.html, but /privacy/ only with privacy/index.html, and
+      Next writes one or the other. So every text page is there twice. With both files /privacy still answers directly: only a folder
+      without a page of the same name beside it is sent on to the address with the slash. The canonical link of both names /privacy. */
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = join(import.meta.dirname, '..', 'out');
@@ -36,4 +39,10 @@ for (const name of readdirSync(OUT).filter(file => file.endsWith('.html'))) {
   }
 
   if (html !== before) writeFileSync(join(OUT, name), html);
+
+  const page = name.slice(0, -'.html'.length);
+  if (page !== 'index' && page !== '404' && !page.startsWith('_')) {
+    mkdirSync(join(OUT, page), { recursive: true });
+    writeFileSync(join(OUT, page, 'index.html'), html);
+  }
 }

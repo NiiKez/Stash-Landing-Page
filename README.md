@@ -22,6 +22,8 @@ npm run build      # writes out/
 npm run serve      # http://localhost:4173
 ```
 
+Every text page is in `out/` twice, as `privacy.html` for `/privacy` and as `privacy/index.html` for `/privacy/`. `scripts/after-build.mjs` writes the second one.
+
 ## Check it
 
 `npm run check` runs all of these, in this order.
@@ -38,7 +40,7 @@ The browser tests need a build first, and a browser once: `npx playwright instal
 
 ### What the browser tests look at
 
-- `pages.spec.ts`: every page at 320, 390, 820, 1440 and 844 × 390, moving, standing still and without JavaScript, in light and dark. No complaints in the console, no request to another server, nothing that sticks out sideways, no jump while loading, nothing serious from axe, and everything you can tap is 44 × 44.
+- `pages.spec.ts`: every page at 320, 390, 820, 1440 and 844 × 390, moving, standing still and without JavaScript, in light and dark. No complaints in the console, no request to another server, nothing that sticks out sideways, no jump while loading, nothing serious from axe, and everything you can tap is 44 × 44. Also addresses with a slash at the end, and which section the list on a text page marks.
 - `landing.spec.ts`: what the landing page does. Save, tick, filter, switch, copy.
 - `journey.spec.ts`: the landing page in motion, and the way out of it.
 - `loading.spec.ts`: late or missing scripts, and a slow connection.

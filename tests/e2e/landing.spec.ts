@@ -334,3 +334,67 @@ test('a phone on its side stands still, and turning it changes that', async ({ p
   await page.setViewportSize(SIZES.side);
   await expect.poll(() => isPinned(page)).toBe(false);
 });
+
+test.describe('moving, where windows are low or narrow', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('the rings stay clear of what stands inside them', async ({ page }) => {
+    await page.goto('/');
+    for (const [width, height] of [[1366, 540], [1920, 640], [1280, 520], [1024, 600], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const demo = page.locator('#voice canvas').locator('..');
+      const farthest = await demo.evaluate(block => {
+        const rings = block.querySelector('canvas')!.getBoundingClientRect(), R = rings.width / 2.9;
+        const x = rings.left + rings.width / 2, y = rings.top + rings.height / 2;
+        const texts = [...block.querySelectorAll(':scope > p:not(.sr) > span, button + p')].flatMap(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].flatMap(b => [b.left, b.right].flatMap(cx => [b.top, b.bottom].map(cy => Math.hypot(cx - x, cy - y))));
+        });
+        const button = block.querySelector('button')!.getBoundingClientRect();
+        const edge = Math.hypot(button.left + button.width / 2 - x, button.top + button.height / 2 - y) + button.width / 2;
+        return Math.max(edge, ...texts) / R;
+      });
+      expect.soft(farthest, `${width} × ${height}: a loud word pulls the inner ring in to 0.81`).toBeLessThan(0.81);
+    }
+  });
+
+  test('paper gets the whole spoken sentence before the demo has played', async ({ page }) => {
+    await page.goto('/');
+    const demo = page.locator('#voice canvas').locator('..');
+    await expect(demo).toContainText(VOICE.listening);
+    // Read in the same breath: the browser prints right after the event
+    const printed = await demo.evaluate(block => {
+      dispatchEvent(new Event('beforeprint'));
+      return { text: block.textContent, unsaid: [...block.querySelectorAll('[aria-hidden] span')].filter(word => getComputedStyle(word).visibility === 'hidden').length };
+    });
+    expect(printed.text).toContain(VOICE.gotIt);
+    expect(printed.unsaid).toBe(0);
+    await page.evaluate(() => { dispatchEvent(new Event('afterprint')); });
+    await expect(demo, 'and the demo still has its turn').toContainText(VOICE.listening);
+  });
+
+  test('a click on the photo icon shows the headline and its sentence, whatever the window', async ({ page }) => {
+    for (const [width, height] of [[1366, 625], [1920, 950], [2560, 1080], [3440, 1440], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.getByRole('link', { name: CAPTURE.photo }).first().click();
+      await expect(page.getByRole('heading', { name: PHOTO.h2 }), `${width} × ${height}`).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText(PHOTO.sentence), `${width} × ${height}`).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test('“Saved to Projects” leaves “Get Stash” free', async ({ page }) => {
+    await page.setViewportSize({ width: 853, height: 900 });
+    await page.goto('/');
+    await save(page).click();
+    const toast = page.getByRole('status', { includeHidden: true }).filter({ hasText: SAVED.toast });
+    await expect(toast).toBeVisible();
+    await settled(page);
+    const box = (await toast.boundingBox())!, link = (await page.getByRole('banner').getByRole('link', { name: NEXT.button }).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(link.y + link.height);
+    await expect(toast).toBeHidden();
+    const hidden = (await toast.boundingBox())!;
+    expect(hidden.y + hidden.height, 'and waits fully out of view').toBeLessThan(0);
+  });
+});

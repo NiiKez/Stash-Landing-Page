@@ -1,11 +1,13 @@
 .scene { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; padding: 0 var(--g) clamp(90px, 14vh, 150px) 0; }
-.scene figure { grid-area: 1 / 1 / 2 / 11; }
+.scene figure { grid-area: 1 / 1 / 2 / 11; max-width: calc(1.6 * (100svh - 48px)); } /* never higher than the window: a link to it lands 24px above */
 .scene img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 0 var(--r-behind) var(--r-behind) 0; background: var(--photo-wait); }
 .words { grid-area: 1 / 7 / 2 / 13; position: relative; padding-bottom: clamp(24px, 5vh, 56px); text-align: right; }
 .words h2 { max-width: 6.6em; margin-left: auto; } /* always two lines: one would reach the white napkin */
 .words p { margin-top: 22px; color: var(--black-text); }
+@media (min-aspect-ratio: 5/2) and (min-height: 600px) { .words { margin-right: calc(100vw - 250svh); } } /* on the widest screens they stay near the picture */
 @media (max-width: 900px) {
   .scene { display: block; padding: 0 0 90px; }
+  .scene figure { max-width: none; }
   .scene img { aspect-ratio: 5 / 4; border-radius: 0; }
   .words { margin-top: 28px; padding: 0 var(--g); text-align: left; }
   .words h2 { max-width: none; }

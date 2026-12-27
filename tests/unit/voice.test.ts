@@ -72,6 +72,15 @@ describe('the rings', () => {
     expect(line(0).alpha).toBeCloseTo(0.47, 10);
     expect(line(RINGS - 1).alpha).toBeCloseTo(0.05, 10);
   });
+  test('the fine rings never get wider than a pixel of the canvas, and look as bright on every screen', () => {
+    for (const ratio of [0.8, 1, 1.1, 1.25, 1.5, 1.75, 2]) for (const ring of [0, 12, RINGS - 1]) {
+      const { width, alpha } = line(ring, ratio);
+      expect(width * ratio).toBeLessThan(1);
+      expect(alpha).toBeLessThanOrEqual(1);
+      expect(width * alpha).toBeCloseTo(line(ring).width * line(ring).alpha, 10);
+    }
+    expect(line(3, 2)).toEqual(line(3));
+  });
   test('twice as sharp at most', () => expect([pixelRatio(700, 3), pixelRatio(700, 1), pixelRatio(700, 0), pixelRatio(4096, 2)]).toEqual([2, 1, 1, 1]));
 });
 

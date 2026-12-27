@@ -20,7 +20,7 @@ export const PRIVACY: PageText = {
       body: (
         <>
           <p>{OWNER.name}, Germany<br /><a href={`mailto:${OWNER.email}`}>{OWNER.email}</a></p>
-          <p>“We” in this policy means {OWNER.name}, who runs Stash alone. This policy covers the Stash app for iPhone, its server and this website.</p>
+          <p>“We” in this policy means {OWNER.name}, who runs Stash alone. This policy covers the Stash app for iPhone, its server and this website. If you choose Light or Dark on this website, your browser remembers that choice. It is never sent to us.</p>
         </>
       ),
     },

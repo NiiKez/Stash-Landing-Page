@@ -13,8 +13,30 @@
 .strip:focus-visible { outline: none; }
 .strip:focus-visible + .ring { position: absolute; inset: -8px 5px; border-radius: 12px; outline: 3px solid var(--ink); pointer-events: none; }
 
+/* Two buttons for a mouse, which can't swipe. Some phones call their pen a fine pointer, so a narrow window needs a real mouse.
+   They hang below the row and the margin makes their room, so nothing jumps when they come or go. */
+.arrows { position: absolute; top: calc(100% + 24px); right: var(--g); display: none; gap: 12px; }
+@media screen and (hover: hover) and (pointer: fine), screen and (any-pointer: fine) and (min-width: 601px) {
+  :global(.js) .frame { margin-bottom: 60px; }
+  .arrows { display: flex; }
+}
+.arrows button { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--card); color: var(--strong); box-shadow: var(--e2); transition: transform .4s var(--spring), background .25s, color .25s, box-shadow .25s; }
+.arrows button:active { transform: scale(.94); }
+.arrows svg { width: 24px; height: 24px; transition: transform .4s var(--spring); }
+.arrows button:first-child svg { rotate: 180deg; }
+@media (hover: hover) {
+  .arrows button:hover { color: var(--ink); }
+  .arrows button:hover svg { transform: translateX(3px); }
+}
+/* Off, but it keeps the focus: aria-disabled, not disabled */
+.arrows button[aria-disabled="true"] { background: none; color: var(--quiet); box-shadow: inset 0 0 0 1px var(--track); cursor: default; transform: none; }
+.arrows button[aria-disabled="true"] svg { transform: none; }
+@media (forced-colors: active) { .arrows button[aria-disabled="true"] { border-color: GrayText; color: GrayText; } }
+
 /* Moved by the page. The same question as in Strip.tsx. */
 @media not all and (max-width: 900px) {
+  :global(.run) .frame { margin-bottom: 0; }
+  :global(.run) .arrows { display: none; }
   :global(.run) .strip { overflow: clip visible; }
   :global(.run) .row { will-change: transform; }
 }

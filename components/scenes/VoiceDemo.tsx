@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon } from '@/components/site/Icon';
 import { VOICE } from '@/content/landing';
 import { VOICE_START } from '@/lib/events';
@@ -51,8 +52,13 @@ export function VoiceDemo() {
     toggle.current = () => (on ? stop() : start());
 
     // The sentence waits for its turn, so it doesn't vanish when the demo starts
+    const wait = () => setMoment(played || calm() ? WHOLE : BEFORE);
     setPlaying(false);
-    setMoment(calm() ? WHOLE : BEFORE);
+    wait();
+    // Paper gets the whole sentence, and the browser doesn't wait for React
+    const paper = () => flushSync(stop);
+    addEventListener('beforeprint', paper);
+    addEventListener('afterprint', wait);
 
     const inView = new IntersectionObserver(entries => {
       const seen = entries[entries.length - 1].isIntersecting;
@@ -77,6 +83,8 @@ export function VoiceDemo() {
       inView.disconnect();
       enough.disconnect();
       removeEventListener(VOICE_START, fromMic);
+      removeEventListener('beforeprint', paper);
+      removeEventListener('afterprint', wait);
       reduce.removeEventListener('change', settle);
     };
   }, [still]);

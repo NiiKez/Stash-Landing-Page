@@ -75,12 +75,16 @@ const onPurpose = (place: Place | null) => (place && scrollY === 0 ? { block: 0 
 
 /** An address like /#part-notes, as the version standing still has them. There the browser finds the place, on the stage only we know it. */
 function named(root: HTMLElement): Place | null {
-  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  const goal = visit?.type === 'navigate' && location.hash && document.getElementById(location.hash.slice(1));
+  const goal = document.getElementById(location.hash.slice(1));
   if (!goal || !root.contains(goal)) return null;
   const block = blocksOf(root).findIndex(b => b.contains(goal));
   return { block: block < 0 ? 2 : block }; // the project's name stands above its first part
 }
+
+/** Someone opened the page. After a reload, or on the way back to it, the browser knows the place, and the address doesn't count. */
+const isNew = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate';
+/** The Navigation API, which TypeScript doesn't know yet. An older browser has none. */
+const entries = () => (window as { navigation?: EventTarget }).navigation;
 
 /** The version standing still: words that fit, and a memory of where someone is. */
 export function standStill(root: HTMLElement, place: Place | null): Engine {
@@ -259,6 +263,21 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
     bar();
   }
 
+  function go(to: Place) {
+    const stops = [0, SAVE.to, ...STOPS.map((_, i) => tabShortcut(i).to)];
+    'scene' in to ? backTo(to) : jumpTo(top + stops[to.block] * geo.H);
+  }
+  /** The address changed while the page is open. Going back and forward does that, too, but there the browser brings back where someone was. */
+  let returned = false;
+  const onEntry = (e: Event) => { returned = (e as Event & { navigationType: string | null }).navigationType === 'traverse'; };
+  const onHash = () => {
+    const to = returned ? null : named(root);
+    if (!to) return;
+    halt();
+    go(to);
+    settle();
+  };
+
   const view = watchWindow(() => {
     // The same scene in the new size
     const at = (y - top) / geo.H;
@@ -267,12 +286,11 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
     settle();
   }, measure);
   measure();
-  place ??= named(root);
-  if (place) {
-    const stops = [0, SAVE.to, ...STOPS.map((_, i) => tabShortcut(i).to)];
-    'scene' in place ? backTo(place) : jumpTo(top + stops[place.block] * geo.H);
-  }
+  place ??= isNew() ? named(root) : null;
+  if (place) go(place);
   settle();
+  entries()?.addEventListener('currententrychange', onEntry);
+  addEventListener('hashchange', onHash);
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('wheel', halt, { passive: true });
   addEventListener('touchstart', halt, { passive: true });
@@ -284,6 +302,8 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
       halt();
       cancelAnimationFrame(loop);
       view.stop();
+      entries()?.removeEventListener('currententrychange', onEntry);
+      removeEventListener('hashchange', onHash);
       removeEventListener('scroll', onScroll);
       removeEventListener('wheel', halt);
       removeEventListener('touchstart', halt);
