@@ -12,14 +12,14 @@ export default defineConfig({
   workers: '100%',
   forbidOnly: ci,
   retries: ci ? 1 : 0,
-  failOnFlakyTests: ci, // the retry is there for its trace
+  failOnFlakyTests: ci, // the retry only tells a flaky test from a broken one
   timeout: 30_000,
   expect: { timeout: 7_000 },
   reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
     locale: 'en-US',
-    trace: 'on-first-retry',
+    trace: 'retain-on-first-failure',
   },
   projects: [
     {

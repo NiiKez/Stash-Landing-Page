@@ -198,6 +198,7 @@ test('the toast waits for whoever wants to press View', async ({ page }) => {
 });
 
 test('nothing moves forever', async ({ page }) => {
+  test.slow(); // more than a minute on the page’s clock
   const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && (a.effect as KeyframeEffect).target?.checkVisibility()).length);
   await page.clock.install();
   await page.goto('/');

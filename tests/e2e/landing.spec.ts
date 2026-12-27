@@ -226,8 +226,8 @@ test('only the screenshots of the mode on show are loaded', async ({ page }) => 
   expect(broken).toEqual([]);
 });
 
-test('Copy puts the whole text on the clipboard', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Copy puts the whole text on the clipboard', async ({ page, context, browserName }) => {
+  await context.grantPermissions(browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write']);
   await page.setViewportSize(SIZES.phone); // where the sheet shows only the beginning
   await page.goto('/');
   await field(page).fill(IDEA);
@@ -526,6 +526,7 @@ test.describe('moving, on a phone', () => {
         await expect(button(modes(page), 'Light'), `${how}, ${gap} ms later`).toHaveAttribute('aria-pressed', 'true');
         await expectColours(page, LIGHT);
         expect(await page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('theme')])).toEqual(['light', 'light']);
+        await page.evaluate(() => localStorage.clear()); // or the next round starts light, and is right before anything has happened
       }
     }
   });
