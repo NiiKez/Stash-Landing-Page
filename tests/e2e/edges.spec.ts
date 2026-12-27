@@ -145,8 +145,15 @@ test.describe('in motion', () => {
     await page.goto('/#part-notes');
     await expect.poll(() => inView(h3(page, 2))).toBe(true);
     expect(await screens(page)).toBeCloseTo(3.73, 1);
-    const [other] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: 'Links', exact: true }).click({ modifiers: ['ControlOrMeta'] })]);
-    await other.close();
+    // With Ctrl the link belongs to the browser. Headless Chromium doesn’t open the tab every time, so look at the click, not at the tab.
+    const click = await page.evaluateHandle(() => {
+      const seen = { ours: null as boolean | null };
+      addEventListener('click', e => { seen.ours = e.defaultPrevented; e.preventDefault(); }, { once: true });
+      return seen;
+    });
+    await page.getByRole('link', { name: 'Links', exact: true }).click({ modifiers: ['ControlOrMeta'] });
+    expect(await click.jsonValue(), 'the page leaves the click to the browser').toEqual({ ours: false });
+    await page.waitForTimeout(300);
     expect(await screens(page), 'this one stays').toBeCloseTo(3.73, 1);
     await goTo(page, 1.15);
     await page.reload();
@@ -356,7 +363,7 @@ test.describe('standing still', () => {
   test('the count is read out when someone stops, not with every letter', async ({ page }) => {
     await page.goto('/');
     await field(page).fill('x'.repeat(85));
-    const said = await page.locator('#idea-hint').evaluateHandle(el => { const list: string[] = []; new MutationObserver(() => list.push(el.textContent!)).observe(el, { childList: true, characterData: true, subtree: true }); return list; });
+    const said = await page.locator('#idea-hint').evaluateHandle(el => { const list: string[] = []; new MutationObserver(() => list.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); return list; });
     await page.waitForTimeout(100);
     await page.keyboard.type('and ten more', { delay: 30 });
     await expect(field(page)).toHaveAccessibleDescription(CAPTURE.left(23));

@@ -226,8 +226,8 @@ test('only the screenshots of the mode on show are loaded', async ({ page }) => 
   expect(broken).toEqual([]);
 });
 
-test('Copy puts the whole text on the clipboard', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Copy puts the whole text on the clipboard', async ({ page, context, browserName }) => {
+  await context.grantPermissions(browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write']);
   await page.setViewportSize(SIZES.phone); // where the sheet shows only the beginning
   await page.goto('/');
   await field(page).fill(IDEA);
@@ -263,7 +263,7 @@ test('the voice demo is there to read, and nothing asks for the microphone', asy
 
 test('the headings tell the whole story in order, and every tab jumps to its part', async ({ page }) => {
   await page.goto('/');
-  const all = await page.locator('main').getByRole('heading').evaluateAll(list => list.map(h => `${h.tagName} ${h.textContent!.replace(/\s+/g, ' ').trim()}`));
+  const all = await page.locator('main').getByRole('heading').evaluateAll(list => list.map(h => `${h.tagName} ${h.textContent.replace(/\s+/g, ' ').trim()}`));
   const story = all.filter(h => /^H[123]/.test(h));
   expect(story).toEqual([
     `H1 ${CAPTURE.h1}`, `H2 ${SAVED.h2}`, `H2 ${EXAMPLES[0]}`, ...PARTS.map(p => `H3 ${p.h3}`), `H3 ${PLAN.h3}`,
@@ -438,7 +438,7 @@ test.describe('moving, where windows are low or narrow', () => {
       const stop = button(page, VOICE.stop), demo = page.locator('#voice canvas').locator('..');
       await expect(stop, size).toBeFocused();
       for (const part of [demo.getByText(VOICE.listening), demo.locator('[aria-hidden] span').first(), stop, demo.getByText(VOICE.note)]) await expect.soft(part, size).toBeInViewport({ ratio: 1 });
-      const { top, bottom } = await page.getByRole('heading', { name: VOICE.h2 }).evaluate(h => h.getBoundingClientRect().toJSON());
+      const { top, bottom } = await page.getByRole('heading', { name: VOICE.h2 }).evaluate(h => { const box = h.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; });
       expect.soft(top >= 0 || bottom <= 0, `${size}: headline from ${top} to ${bottom}`).toBe(true);
       if (where.startsWith('with')) expect.soft(top, `${size}: the headline is there`).toBeGreaterThanOrEqual(0);
       const scene = await page.locator('#voice').evaluate(s => s.getBoundingClientRect().top);
@@ -451,7 +451,7 @@ test.describe('moving, where windows are low or narrow', () => {
     await page.goto('/');
     await running(page); // from then on the clock waits at 0:00
     await settled(page);
-    const times = await page.locator('#voice canvas + p span:last-child').evaluateHandle(el => { const list: string[] = []; new MutationObserver(() => list.push(el.textContent!)).observe(el, { childList: true, characterData: true, subtree: true }); return list; });
+    const times = await page.locator('#voice canvas + p span:last-child').evaluateHandle(el => { const list: string[] = []; new MutationObserver(() => list.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); return list; });
     await page.getByRole('link', { name: CAPTURE.mic }).click();
     await expect.poll(() => times.jsonValue()).toContain('0:03');
     expect((await times.jsonValue()).slice(0, 3), 'the clock never goes back').toEqual(['0:01', '0:02', '0:03']);
@@ -526,6 +526,7 @@ test.describe('moving, on a phone', () => {
         await expect(button(modes(page), 'Light'), `${how}, ${gap} ms later`).toHaveAttribute('aria-pressed', 'true');
         await expectColours(page, LIGHT);
         expect(await page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('theme')])).toEqual(['light', 'light']);
+        await page.evaluate(() => localStorage.clear()); // or the next round starts light, and is right before anything has happened
       }
     }
   });

@@ -11,12 +11,15 @@
     "build": "next build && node scripts/after-build.mjs",
     "serve": "node scripts/serve.mjs",
     "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "playwright test --project=chromium",
+    "e2e:webkit": "playwright test --project=webkit",
     "budget": "node scripts/budget.mjs",
-    "check": "npm run typecheck && npm test && npm run build && npm run budget && npm run e2e",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run budget && npm run e2e",
     "launch-check": "node scripts/launch-check.mjs",
     "shots": "node scripts/shots.mjs",
+    "live-check": "node scripts/live-check.mjs",
     "og": "node scripts/og.mjs",
     "sprite": "node scripts/sprite.mjs"
   },
@@ -27,14 +30,18 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@next/eslint-plugin-next": "^16.5.3",
     "@phosphor-icons/core": "^2.1.1",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "sharp": "^0.35.6",
     "simple-icons": "^16.41.0",
     "typescript": "5.9",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
   }
 }

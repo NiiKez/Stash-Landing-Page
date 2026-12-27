@@ -52,7 +52,7 @@ export function setMode(mode: Mode) {
   fade.ready.catch(() => { /* a second click came sooner; the mode is applied all the same */ });
   const press = () => { fade.skipTransition(); addEventListener('click', pass, { capture: true, once: true }); };
   addEventListener('pointerdown', press, true);
-  fade.finished.finally(() => removeEventListener('pointerdown', press, true));
+  void fade.finished.finally(() => removeEventListener('pointerdown', press, true));
 }
 
 /** While the page cross-fades, a picture of it lies on top, and <html> gets every tap and click. So a press ends the fade.

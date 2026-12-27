@@ -12,16 +12,26 @@ export default defineConfig({
   workers: '100%',
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  failOnFlakyTests: ci, // the retry only tells a flaky test from a broken one
   timeout: 30_000,
   expect: { timeout: 7_000 },
   reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
-    browserName: 'chromium',
     locale: 'en-US',
-    trace: 'on-first-retry',
-    // Whatever asks for another server gets no answer, and is seen by watch() in tests/e2e/site.ts
-    launchOptions: { executablePath: process.env.CHROMIUM || undefined, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },
+    trace: ci ? 'retain-on-first-failure' : 'off',
   },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        // Whatever asks for another server gets no answer, and is seen by watch() in tests/e2e/site.ts
+        launchOptions: { executablePath: process.env.CHROMIUM || undefined, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },
+      },
+    },
+    // Safari’s engine. The other files steer Chromium from the inside, which no other browser allows.
+    { name: 'webkit', testMatch: /(pages|landing|journey)\.spec\.ts/, use: { browserName: 'webkit' } },
+  ],
   webServer: { command: 'node scripts/serve.mjs', env: { PORT: String(port) }, url: `http://localhost:${port}/`, stdout: 'ignore' },
 });

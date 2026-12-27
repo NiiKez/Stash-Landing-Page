@@ -138,7 +138,7 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
 
   function write(el: HTMLElement, prop: string, value: string) {
     let props = written.get(el);
-    if (!props) written.set(el, props = new Map());
+    if (!props) written.set(el, props = new Map<string, string>());
     if (props.get(prop) === value) return;
     props.set(prop, value);
     el.style.setProperty(prop, value);

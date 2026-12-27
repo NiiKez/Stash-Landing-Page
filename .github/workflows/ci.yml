@@ -43,7 +43,7 @@ jobs:
           "$dir/gitleaks" git --redact --verbose --no-banner --log-opts="--diff-merges=first-parent HEAD" .
 
   code:
-    name: Types and unit tests
+    name: Types, lint and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -56,7 +56,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
+      # To update, take both values from the release's actionlint_<version>_checksums.txt (linux_amd64)
+      - name: Check the workflows with actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          dir="$RUNNER_TEMP/actionlint"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $dir/actionlint.tar.gz" | sha256sum -c --quiet -
+          tar -xzf "$dir/actionlint.tar.gz" -C "$dir" actionlint
+          "$dir/actionlint"
 
   build:
     name: Build and budget
@@ -77,6 +91,9 @@ jobs:
           OWNER_NAME: ${{ vars.OWNER_NAME }}
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
       - run: npm run budget
+      # What would stop the deploy should show before the merge. With placeholders it always fails, so not without the variables.
+      - run: npm run launch-check
+        if: vars.OWNER_NAME != '' && vars.SUPPORT_EMAIL != ''
       # The tests and the deploy use these very files
       - uses: actions/upload-artifact@v7
         with:
@@ -109,5 +126,33 @@ jobs:
         if: failure()
         with:
           name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
+  webkit:
+    name: Safari’s engine
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true # it reports, and stops neither a merge nor a deploy
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - uses: actions/download-artifact@v8
+        with:
+          name: out
+          path: out
+      - run: npm run e2e:webkit
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-webkit
           path: playwright-report
           retention-days: 7
