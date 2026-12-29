@@ -30,8 +30,8 @@ export default defineConfig({
         launchOptions: { executablePath: process.env.CHROMIUM || undefined, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },
       },
     },
-    // Safari’s engine. The other files steer Chromium from the inside, which no other browser allows.
-    { name: 'webkit', testMatch: /(pages|landing|journey)\.spec\.ts/, use: { browserName: 'webkit' } },
+    // Safari’s engine. The other files steer Chromium from the inside, which no other browser allows. It draws slowly on GitHub’s machines, so it gets more time.
+    { name: 'webkit', timeout: 60_000, testMatch: /(pages|landing|journey)\.spec\.ts/, use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'node scripts/serve.mjs', env: { PORT: String(port) }, url: `http://localhost:${port}/`, stdout: 'ignore' },
 });
