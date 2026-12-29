@@ -375,6 +375,7 @@ test.describe('moving, where windows are low or narrow', () => {
   });
 
   test('a click on the photo icon shows the headline and its sentence, whatever the window', async ({ page }) => {
+    test.slow(); // five windows, some of them very large
     for (const [width, height] of [[1366, 625], [1920, 950], [2560, 1080], [3440, 1440], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/');

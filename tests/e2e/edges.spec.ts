@@ -84,10 +84,17 @@ test.describe('in motion', () => {
   });
 
   test('a key or a link wins over a glide', async ({ page }) => {
+    await page.clock.install();
     await start(page);
+    // The page’s own clock stands still 150 ms into the glide, so the click isn’t late on a slow machine
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await save(page).click();
-    await page.waitForTimeout(150);
+    await page.clock.runFor(150);
+    const onItsWay = await screens(page);
+    expect(onItsWay).toBeGreaterThan(0.05);
+    expect(onItsWay).toBeLessThan(0.6);
     await page.mouse.click(720, 787); // the mic, while the card is leaving
+    await page.clock.resume();
     await expect(button(page, VOICE.stop)).toBeFocused();
     await page.waitForTimeout(1200);
     await expect(page.getByRole('heading', { name: VOICE.h2 })).toBeInViewport();
