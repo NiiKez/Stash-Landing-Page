@@ -18,9 +18,14 @@ jobs:
     permissions:
       contents: read
 
+  secrets:
+    uses: ./.github/workflows/secrets.yml
+    permissions:
+      contents: read
+
   ready:
     name: Ready to publish
-    needs: check
+    needs: [check, secrets]
     # The switch. Until the repository variable LIVE says “yes”, pushes to main are only checked and nothing is published.
     if: vars.LIVE == 'yes'
     runs-on: ubuntu-latest

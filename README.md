@@ -100,9 +100,9 @@ Use curly quotes.
 
 ## How it goes live
 
-With `LIVE` set to `yes`, every push to `main` runs the checks and publishes the same files that were checked (`.github/workflows/deploy.yml`). It stops before publishing while `npm run launch-check` has something to say. Afterwards it compares the live site with those files, one by one. Pull requests and other branches only run the checks.
+With `LIVE` set to `yes`, every push to `main` runs the checks and publishes the same files that were checked (`.github/workflows/deploy.yml`). It stops before publishing while `npm run launch-check` has something to say. Afterwards it compares the live site with those files, one by one. Pull requests only run the checks. For a branch without one, start the **Check** workflow by hand. Safari’s engine has a workflow of its own (`.github/workflows/safari.yml`), and publishing doesn’t wait for it.
 
-The checks on GitHub also look for passwords and keys in every commit, with [gitleaks](https://github.com/gitleaks/gitleaks). If it finds a real one, make it invalid first: deleting it in a new commit leaves it in the history. To run the same scan yourself: `gitleaks git --redact --verbose --log-opts="--diff-merges=first-parent HEAD" .`
+Every push and pull request is also searched for passwords and keys, in every commit, with [gitleaks](https://github.com/gitleaks/gitleaks). If it finds a real one, make it invalid first: deleting it in a new commit leaves it in the history. To run the same scan yourself: `gitleaks git --redact --verbose --log-opts="--diff-merges=first-parent HEAD" .`
 
 GitHub Pages has to be set to **GitHub Actions**, and the domain is set in the repository’s settings. There is no `CNAME` file.
 
