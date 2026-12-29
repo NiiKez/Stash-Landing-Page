@@ -3,7 +3,7 @@ import {
   type Card, type FrameKey, type Geo, type Now, type Rect,
 } from '@/components/journey/timeline';
 import { fitIdea, fitName } from './journey-fit';
-import { fly, pieceAt, type Flight } from './journey-words';
+import { fly, pieceAt, put, read, type Flight } from './journey-words';
 import { BAR } from './motion';
 
 /* The journey without React: measures, listens to the scroll, draws in one loop and stops when nothing changes.
@@ -180,26 +180,30 @@ export function run(root: HTMLElement, place: Place | null, report: (now: Now) =
 
   function measure() {
     wipe();
-    fitIdea(hero);
-    fitName(els.name);
     // The first part may stand 70 to the left
     panes[0].style.cssText = 'transition: none; transform: none';
+    fitIdea(hero);
+    fitName(els.name);
     const base = stage.getBoundingClientRect();
     const rect = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; };
     const card = (el: Element): Card => ({ ...rect(el), r: parseFloat(getComputedStyle(el).borderTopLeftRadius) });
     const line = slot.firstElementChild as HTMLElement, title = find(slot, 'title');
     top = topOf(root);
     geo = { H: base.height, hero: card(hero), slot: card(line), over: card(els.overview), screen: rect(els.screen).y, room: rect(els.others).y - rect(slot).y };
-    toList = fly(els.toList, find(hero, 'mirror'), title, 'from', TURN_TO_LIST, base);
-    toName = fly(els.toName, title, els.name, 'to', TURN_TO_NAME, base);
+    const [inCard, inList, inName] = [find(hero, 'mirror'), title, els.name].map(el => read(el, base));
+    const flights = [fly(inCard, inList, 'from', TURN_TO_LIST), fly(inList, inName, 'to', TURN_TO_NAME)];
+    // What the lower edge of the window cuts off can't be seen, so nobody tabs into it
+    const cutOff = taps.map(el => { const r = rect(el); return r.y + r.h / 2 > base.height; });
+    // Everything has been read. From here on it is only written, or the page would be laid out again in between.
+    toList = put(els.toList, flights[0]);
+    toName = put(els.toName, flights[1]);
     const question = copy(hero, geo.hero), space = find(question, 'mirror').parentElement!;
     space.replaceChildren();
     ask.replaceChildren(question);
     list.replaceChildren(copy(line, geo.slot, geo.slot.r / 26));
     full.replaceChildren(copy(els.overview, geo.over, geo.over.r / 26));
     els.title = find(list, 'title');
-    // What the lower edge of the window cuts off can't be seen, so nobody tabs into it
-    for (const el of taps) { const r = rect(el); el.inert = r.y + r.h / 2 > base.height; }
+    taps.forEach((el, i) => { el.inert = cutOff[i]; });
     panes[0].style.cssText = '';
     if (s >= 0) draw();
     bar();

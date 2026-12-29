@@ -134,3 +134,41 @@ for (const path of PAGES.slice(0, 2)) {
     });
   }
 }
+
+test('from one page to the next no stylesheet is missing', () => {
+  const links = (file: string, rel: string) => (readFileSync(`out/${file}`, 'utf8').match(/<link\b[^>]*>/g) ?? []).filter(tag => tag.includes(` rel="${rel}"`)).flatMap(tag => / href="([^"]+\.css)"/.exec(tag)?.[1] ?? []);
+  const landing = links('index.html', 'stylesheet');
+  expect(landing.length).toBeGreaterThan(0);
+  for (const path of PAGES.slice(1, -1)) {
+    const own = links(`${path}.html`, 'stylesheet');
+    expect(landing, `/ brings along what ${path} needs`).toEqual(expect.arrayContaining(own));
+    expect([...own, ...links(`${path}.html`, 'prefetch')], `${path} fetches ahead what / needs`).toEqual(expect.arrayContaining(landing));
+  }
+});
+
+test('a browser without prerendering fetches the next page when the pointer comes to its link', async ({ page }) => {
+  await page.addInitScript(() => { delete (Document.prototype as unknown as { prerendering?: boolean }).prerendering; });
+  await page.goto('/privacy', { waitUntil: 'load' });
+  const asked = page.waitForRequest(request => new URL(request.url()).pathname === '/support' && !request.isNavigationRequest());
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await page.getByRole('banner').getByRole('link', { name: 'Support' }).hover();
+    await Promise.race([asked, new Promise((_, no) => setTimeout(() => no(new Error('not yet')), 300))]);
+  }).toPass({ timeout: 5000 });
+});
+
+test('a page nobody looks at yet doesn’t fetch the screenshots', async ({ page }) => {
+  const shots: string[] = [];
+  page.on('request', request => { if (request.url().includes('/shots/')) shots.push(request.url()); });
+  await page.addInitScript(() => {
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
+    Object.assign(window, { __show: () => { hidden = false; document.dispatchEvent(new Event('visibilitychange')); } });
+  });
+  await page.goto('/', { waitUntil: 'load' });
+  await running(page);
+  await page.waitForTimeout(300);
+  expect(shots).toEqual([]);
+  await page.evaluate(() => (window as unknown as { __show: () => void }).__show());
+  await expect.poll(() => shots.length).toBeGreaterThan(0);
+});

@@ -2,13 +2,17 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import '@/styles/tokens.css';
 import '@/styles/global.css';
+// The text pages' own styles, 2 KB. Here every page brings them along, and the first text page someone opens doesn't have to wait for them.
+import '@/components/site/TextPage.module.css';
+import '@/components/site/SectionList.module.css';
+import '@/components/site/Sheet.module.css';
 import { Boot } from '@/components/site/Boot';
 import { Footer } from '@/components/site/Footer';
 import { SkipLinks } from '@/components/site/SkipLinks';
 import { Toast } from '@/components/site/Toast';
 import { TopBar } from '@/components/site/TopBar';
 import { SITE } from '@/content/site';
-import { HEAD_SCRIPT } from '@/lib/boot-script';
+import { HEAD_SCRIPT, NEXT_PAGE } from '@/lib/boot-script';
 import { latin, latinExt } from './fonts';
 
 export const metadata: Metadata = {
@@ -41,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Footer />
         <Toast />
         <Boot />
+        <script type="speculationrules" dangerouslySetInnerHTML={{ __html: NEXT_PAGE }} />
       </body>
     </html>
   );

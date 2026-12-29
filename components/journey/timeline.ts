@@ -18,9 +18,9 @@ const COUNTED = 0.6;           // a bar this full counts as a part
 const ANSWERS = 0.2;           // so long the real Capture card lies under its copy, unseen, and answers clicks and keys
 
 /** Taps scroll the page, so tapping and scrolling show the same film. */
-export const SAVE = { to: 1.14, ms: 1500 };
-export const VIEW = { to: 2.45, ms: 1500 };
-export const tabShortcut = (i: number) => ({ to: STOPS[i] + 0.36, ms: 700 });
+export const SAVE = { to: 1.14, ms: 1200 };
+export const VIEW = { to: 2.45, ms: 1200 };
+export const tabShortcut = (i: number) => ({ to: STOPS[i] + 0.36, ms: 500 });
 
 export type SceneName = 'capture' | 'saved' | 'project';
 /** What React knows of the position */
@@ -41,8 +41,8 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const part = (v: number, a: number, b: number) => clamp((v - a) / (b - a));
 export const out = (t: number) => 1 - (1 - t) ** 3;
 export const inOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-/** For the shortcuts */
-export const quad = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+/** For the shortcuts: fast at once, so a tap is answered at once, and slow at the end */
+export const quad = (t: number) => 1 - (1 - t) ** 2;
 
 /** The drawn position follows the real one, 62 ms behind. It hides the steps of a mouse wheel. */
 export function smooth(s: number, target: number, dt: number) {

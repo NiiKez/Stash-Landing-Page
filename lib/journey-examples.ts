@@ -36,7 +36,9 @@ export function createExamples({ show, next, awake }: {
     /** {idea} is always the whole sentence, also while it is half typed */
     current,
     pause() {
+      if (timer === undefined) return;
       clearTimeout(timer);
+      timer = undefined;
       awake(false);
       if (shown === current().length) return;
       shown = current().length;

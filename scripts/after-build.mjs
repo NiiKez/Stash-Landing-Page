@@ -1,5 +1,5 @@
-/* Runs at the end of `npm run build`. It corrects two things Next gets wrong in the files it writes, and adds one that GitHub Pages
-   needs. Once Next does the first two right by itself, they change nothing and can go. The third has to stay.
+/* Runs at the end of `npm run build`. It corrects two things Next gets wrong in the files it writes, and adds two. Once Next does
+   the first two right by itself, they change nothing and can go. The others have to stay.
 
    1. The font. Next tells the browser to fetch it at once on every page but the 404, because it looks the font up under another name
       there than it saved it. Without that the text is painted in a system font first and jumps when ours arrives. So the 404 gets the
@@ -9,7 +9,8 @@
       line in the data for React, which would put the tag back.
    3. Addresses with a slash at the end. GitHub Pages answers /privacy with privacy.html, but /privacy/ only with privacy/index.html, and
       Next writes one or the other. So every text page is there twice. With both files /privacy still answers directly: only a folder
-      without a page of the same name beside it is sent on to the address with the slash. The canonical link of both names /privacy. */
+      without a page of the same name beside it is sent on to the address with the slash. The canonical link of both names /privacy.
+   4. The landing page's stylesheet, fetched ahead by the other pages. So whoever starts on one of them doesn't wait for it on the way to `/`. */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -21,6 +22,8 @@ const has = (tag, name, value) => tag.includes(` ${name}="${value}"`);
 const isFont = tag => has(tag, 'rel', 'preload') && has(tag, 'as', 'font');
 const font = tagsIn(read('index.html')).find(isFont);
 if (!font) throw new Error('out/index.html preloads no font. Has Next changed how it writes the tag? See scripts/after-build.mjs.');
+const sheetsOf = html => tagsIn(html).filter(tag => has(tag, 'rel', 'stylesheet')).map(tag => tag.match(/ href="([^"]+)"/)[1]);
+const landing = sheetsOf(read('index.html'));
 
 for (const name of readdirSync(OUT).filter(file => file.endsWith('.html'))) {
   const before = read(name);
@@ -37,6 +40,10 @@ for (const name of readdirSync(OUT).filter(file => file.endsWith('.html'))) {
     const href = tag.match(/ href="([^"]+)"/)[1];
     if (!used.includes(` href="${href}"`)) html = html.replace(tag, '').replaceAll(`:HL[\\"${href}\\",\\"style\\"]\\n`, '');
   }
+
+  // Fetched when nothing else is to do, and only by browsers that know the hint
+  const ahead = landing.filter(href => !sheetsOf(html).includes(href)).map(href => `<link rel="prefetch" as="style" href="${href}"/>`).join('');
+  if (!html.includes(ahead)) html = html.replace('</head>', `${ahead}</head>`);
 
   if (html !== before) writeFileSync(join(OUT, name), html);
 
