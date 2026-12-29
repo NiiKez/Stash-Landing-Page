@@ -375,6 +375,7 @@ test.describe('moving, where windows are low or narrow', () => {
   });
 
   test('a click on the photo icon shows the headline and its sentence, whatever the window', async ({ page }) => {
+    test.slow(); // five windows, some of them very large
     for (const [width, height] of [[1366, 625], [1920, 950], [2560, 1080], [3440, 1440], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/');
@@ -489,24 +490,29 @@ test.describe('moving, on a phone', () => {
     expect(box.y, 'the top bar is free').toBeGreaterThan(bar.y + bar.height);
     expect(SIZES.phone.height - box.y - box.height, 'as far from the edge as elsewhere').toBeCloseTo(18, 0);
     const [x, y] = await middle(button(page, SAVED.view));
-    // What a second tap would meet, frame by frame, in the 600 ms after the first
+    // What a second tap would meet in the 600 ms after the first. The toast is taken through that time step by step, so a slow machine looks as often as a fast one.
     const met = await toast.locator('..').evaluateHandle((place, [x, y]) => {
-      const onToast: boolean[] = [];
-      addEventListener('click', () => {
-        const start = performance.now();
-        const look = () => {
-          if (performance.now() - start > 600) return;
-          onToast.push(place.contains(document.elementFromPoint(x, y)));
-          requestAnimationFrame(look);
-        };
-        look();
-      }, { once: true });
-      return onToast;
+      const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+      const onToast = () => place.contains(document.elementFromPoint(x, y));
+      const hits = new Promise<boolean[]>(done => addEventListener('click', async () => {
+        const found = [onToast()];
+        const leaving = () => place.getAnimations({ subtree: true });
+        for (let tries = 0; tries < 50 && !leaving().length; tries++) await pause(0);
+        const moves = leaving();
+        for (const move of moves) move.pause();
+        for (let ms = 0; moves.length && ms <= 600; ms += 50) {
+          for (const move of moves) move.currentTime = ms;
+          await pause(50); // whatever a script does in the meantime counts, too
+          found.push(onToast());
+        }
+        for (const move of moves) move.finish();
+        done(found);
+      }, { once: true }));
+      return { hits };
     }, [x, y]);
     await page.touchscreen.tap(x, y);
-    await page.waitForTimeout(700);
-    const hits = await met.jsonValue();
-    expect(hits.length).toBeGreaterThan(3);
+    const hits = await met.evaluate(m => m.hits);
+    expect(hits, 'at the tap, and every 50 ms from 0 to 600').toHaveLength(14);
     expect(hits).not.toContain(false);
     await expect(toast).toBeHidden();
     expect((await toast.boundingBox())!.y, 'and waits fully out of view').toBeGreaterThan(SIZES.phone.height);

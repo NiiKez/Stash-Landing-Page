@@ -95,7 +95,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      # The fonts for the tests come from Ubuntu’s server, which is slow at times. apt checks the kept files, and downloads what is missing or newer.
+      - uses: actions/cache@v6
+        with:
+          path: ~/apt-files
+          key: apt-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: apt-chromium-${{ runner.os }}-
+      - name: Install Chromium and what it needs
+        run: |
+          mkdir -p ~/apt-files
+          find ~/apt-files -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
+          npx playwright install --with-deps --only-shell chromium
+          rm -f ~/apt-files/*.deb
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-files {} +
       - uses: actions/download-artifact@v8
         with:
           name: out
