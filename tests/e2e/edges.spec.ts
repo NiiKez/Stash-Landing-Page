@@ -231,13 +231,13 @@ test.describe('a phone in the hand', () => {
   test('a tap that slips doesn’t stop a glide, a finger that scrolls does', async ({ page }) => {
     await start(page);
     await save(page).tap();
-    await page.waitForTimeout(400);
+    await expect.poll(() => screens(page), { intervals: [20] }).toBeGreaterThan(0.05); // on its way
     await swipe(page, 6);
     await arrives(page, 'slipped');
 
     await start(page);
     await save(page).tap();
-    await page.waitForTimeout(400);
+    await expect.poll(() => screens(page), { intervals: [20] }).toBeGreaterThan(0.05); // on its way
     await swipe(page, 80);
     await page.waitForTimeout(1500);
     expect(await screens(page), 'scrolled').toBeLessThan(0.9);

@@ -8,7 +8,7 @@ import { MVP_START } from '@/content/project';
 
 type Idea = {
   idea: string;
-  /** On Save and when the journey starts, not with every letter. */
+  /** When someone stops typing, when another example comes, and on Save. Not with every letter: the journey measures itself again. */
   setIdea: (text: string) => void;
   done: readonly boolean[];
   toggle: (index: number) => void;

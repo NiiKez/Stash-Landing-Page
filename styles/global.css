@@ -1,3 +1,7 @@
+/* What the text is set in until Inter Tight is there: Arial, or its double on Linux, stretched to the same size. So nothing jumps when the font arrives. */
+@font-face { font-family: 'Stand-in'; src: local('Arial'), local('Liberation Sans'), local('Arimo Regular'); font-weight: 400; size-adjust: 97.21%; ascent-override: 99.65%; descent-override: 24.81%; line-gap-override: 0%; }
+@font-face { font-family: 'Stand-in'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'); font-weight: 600; size-adjust: 94.15%; ascent-override: 102.89%; descent-override: 25.62%; line-gap-override: 0%; }
+
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--canvas); scroll-padding-top: 24px; }
 body {

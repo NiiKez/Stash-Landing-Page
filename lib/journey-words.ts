@@ -50,7 +50,7 @@ export function cut(text: string, a: readonly number[], b: readonly number[]) {
 }
 
 /** Reads a text on the page: where each letter is, and on which line */
-function read(el: Element, base: DOMRect) {
+export function read(el: Element, base: DOMRect) {
   const node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text | null;
   if (!node) return null;
   const range = document.createRange(), box = el.getBoundingClientRect(), style = getComputedStyle(el);
@@ -80,18 +80,20 @@ function read(el: Element, base: DOMRect) {
   return { text: node.data, lines, end, spot, style, height: letter };
 }
 
-/** Puts the pieces between two places into `host`. */
-export function fly(host: HTMLElement, fromEl: Element, toEl: Element, big: 'from' | 'to', turn: Flight['turn'], base: DOMRect): Flight | null {
-  host.replaceChildren();
-  const a = read(fromEl, base), b = read(toEl, base);
+type Read = ReturnType<typeof read>;
+/** The pieces between two places. Only reads: `put` writes them, once everything has been read. */
+export function fly(a: Read, b: Read, big: 'from' | 'to', turn: Flight['turn']) {
   if (!a || !b || a.text !== b.text) return null;
-  const { style, height } = big === 'from' ? a : b;
-  Object.assign(host.style, { fontSize: style.fontSize, letterSpacing: style.letterSpacing, lineHeight: `${height}px`, direction: style.direction });
+  const { style: { fontSize, letterSpacing, direction }, height } = big === 'from' ? a : b;
   const pieces = cut(a.text, a.lines, b.lines).map(([i, j]) => {
     const el = document.createElement('span');
     el.textContent = a.text.slice(i, j);
-    host.append(el);
     return { el, from: a.end(i, j), to: b.end(i, j) };
   });
-  return { from: a.spot, to: b.spot, turn, big, pieces };
+  return { from: a.spot, to: b.spot, turn, big, pieces, style: { fontSize, letterSpacing, lineHeight: `${height}px`, direction } };
+}
+export function put(host: HTMLElement, flight: ReturnType<typeof fly>): Flight | null {
+  host.replaceChildren(...(flight?.pieces.map(piece => piece.el) ?? []));
+  Object.assign(host.style, flight?.style);
+  return flight;
 }

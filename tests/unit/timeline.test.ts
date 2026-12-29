@@ -20,7 +20,7 @@ test('the numbers of the journey', () => {
   expect([SCREENS, END]).toEqual([6.85, 5.85]);
   expect([...TO_SAVED, ...TO_PROJECT]).toEqual([0, 1, 1.3, 2.25]);
   expect(STOPS).toEqual([2.25, 2.75, 3.37, 3.99, 4.61, 5.23]);
-  expect([SAVE, VIEW, tabShortcut(1)]).toEqual([{ to: 1.14, ms: 1500 }, { to: 2.45, ms: 1500 }, { to: 2.75 + 0.36, ms: 700 }]);
+  expect([SAVE, VIEW, tabShortcut(1)]).toEqual([{ to: 1.14, ms: 1200 }, { to: 2.45, ms: 1200 }, { to: 2.75 + 0.36, ms: 500 }]);
 });
 
 test('easing', () => {
@@ -28,7 +28,7 @@ test('easing', () => {
   expect(out(0.5)).toBeCloseTo(0.875);
   expect(inOut(0.25)).toBeCloseTo(0.0625);
   expect(inOut(0.5)).toBeCloseTo(0.5);
-  expect(quad(0.25)).toBeCloseTo(0.125);
+  expect(quad(0.25)).toBeCloseTo(0.4375);
   expect([part(1, 2, 4), part(3, 2, 4), part(9, 2, 4)]).toEqual([0, 0.5, 1]);
 });
 

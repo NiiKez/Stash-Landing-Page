@@ -20,6 +20,12 @@ declare global {
   interface Window { __tapped?: [words: string, y: number] }
 }
 
+/** Changes the letters and keeps the text node. For a new one Chrome looks at every `:has()` rule again and restyles 70 elements all over the page. */
+function write(el: HTMLElement, text: string) {
+  if (el.firstChild) (el.firstChild as Text).data = text;
+  else el.textContent = text;
+}
+
 /** The page starts as the app's Capture screen: whatever is typed here becomes the project in the next scenes. */
 export function Capture() {
   const { setIdea } = useIdea();
@@ -29,13 +35,20 @@ export function Capture() {
   const [off, setOff] = useState(false); // the empty field has the focus
   const [hint, setHint] = useState('');
   const [spoken, setSpoken] = useState('');
+  const told = useRef<string>(EXAMPLES[0]), rest = useRef(0); // the idea the page has, and the timer for someone who stops typing
 
+  /** A new idea makes the journey measure itself. So it is told while nothing moves, and the first scroll and Save don't have to wait for it. */
+  const tell = useCallback((text: string) => {
+    if (text === told.current) return;
+    told.current = text;
+    flushSync(() => setIdea(text));
+  }, [setIdea]);
   const fit = useCallback((text: string) => {
-    mirror.current!.textContent = text || ' ';
+    write(mirror.current!, text || ' ');
     fitIdea(card.current!);
   }, []);
   // eslint-disable-next-line react-hooks/refs -- the functions are only called later, never while rendering
-  const [examples] = useState(() => createExamples({ show: text => { typed.current!.textContent = text; }, next: text => fit(text), awake: setAwake }));
+  const [examples] = useState(() => createExamples({ show: text => write(typed.current!, text), next: text => { fit(text); tell(text); }, awake: setAwake }));
 
   const look = useCallback(() => {
     const el = field.current!, focused = document.activeElement === el, left = IDEA_MAX - el.value.length;
@@ -48,9 +61,10 @@ export function Capture() {
   const commit = useCallback(() => {
     const text = cleanIdea(field.current!.value) || examples.current();
     examples.pause();
+    clearTimeout(rest.current);
     if (mirror.current!.textContent !== text) fit(text);
-    flushSync(() => setIdea(text));
-  }, [examples, fit, setIdea]);
+    tell(text);
+  }, [examples, fit, tell]);
 
   const rested = useCallback(() => scrollY < 1 && !document.hidden && document.activeElement !== field.current && !cleanIdea(field.current!.value), []);
   const resume = useCallback((ms: number) => { if (running && rested()) examples.resume(ms); }, [examples, rested, running]);
@@ -68,7 +82,7 @@ export function Capture() {
     const onVisible = () => { if (document.hidden) examples.pause(); else resume(2600); };
     addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisible);
-    return () => { examples.pause(); removeEventListener('scroll', onScroll); document.removeEventListener('visibilitychange', onVisible); };
+    return () => { examples.pause(); clearTimeout(rest.current); removeEventListener('scroll', onScroll); document.removeEventListener('visibilitychange', onVisible); };
   }, [commit, examples, look, resume]);
 
   // The count is read out when someone stops typing, not with every letter
@@ -116,6 +130,10 @@ export function Capture() {
     }
     toTop();
     look();
+    // Someone who stops typing is about to press Save. Standing still, the next scenes are in view, and they wait for it.
+    clearTimeout(rest.current);
+    const words = cleanIdea(el.value);
+    if (words && isRunning()) rest.current = window.setTimeout(() => tell(words), 400);
   }
   function onBlur() {
     const el = field.current!;
