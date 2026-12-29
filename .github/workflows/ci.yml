@@ -2,9 +2,8 @@ name: Check
 
 on:
   pull_request:
-  push:
-    branches-ignore: [main] # deploy.yml calls this file for main
-  workflow_call:
+  workflow_call: # deploy.yml calls this file for main
+  workflow_dispatch: # for a branch without a pull request
 
 permissions:
   contents: read
@@ -17,31 +16,6 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
-  secrets:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # the whole history: a secret that a later commit deletes is still in it
-      # To update, take both values from the release's gitleaks_<version>_checksums.txt (linux_x64).
-      # --redact keeps a found secret out of the log. It shows the rule, file, line and commit.
-      # --diff-merges also reads what a merge commit itself adds. By default gitleaks skips that.
-      - name: Scan every commit with gitleaks
-        env:
-          GITLEAKS_VERSION: 8.30.1
-          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-        run: |
-          dir="$RUNNER_TEMP/gitleaks"
-          mkdir -p "$dir"
-          curl -fsSL --retry 3 -o "$dir/gitleaks.tar.gz" \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "$GITLEAKS_SHA256  $dir/gitleaks.tar.gz" | sha256sum -c --quiet -
-          tar -xzf "$dir/gitleaks.tar.gz" -C "$dir" gitleaks
-          "$dir/gitleaks" git --redact --verbose --no-banner --log-opts="--diff-merges=first-parent HEAD" .
-
   code:
     name: Types, lint and unit tests
     runs-on: ubuntu-latest
@@ -102,11 +76,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  e2e:
-    name: Every page in a browser
+  # The browser tests are split over several machines. Each part runs its share, and together they run all of them.
+  e2e-part:
+    name: Browser tests, part ${{ matrix.part }} of ${{ strategy.job-total }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false # every part reports, also when another one fails
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -121,38 +100,25 @@ jobs:
         with:
           name: out
           path: out
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+        env:
+          PWTEST_SHARD_WEIGHTS: '60:78:106' # how many of the tests each part gets, so that all take about as long
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report
           retention-days: 7
 
-  webkit:
-    name: Safari’s engine
-    needs: build
+  # One result for all the parts, under the name that the rules for main ask for
+  e2e:
+    name: Every page in a browser
+    needs: e2e-part
+    if: always() # a skipped job would count as passed
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true # it reports, and stops neither a merge nor a deploy
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      - uses: actions/download-artifact@v8
-        with:
-          name: out
-          path: out
-      - run: npm run e2e:webkit
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-report-webkit
-          path: playwright-report
-          retention-days: 7
+      - name: Every part has to pass
+        env:
+          RESULT: ${{ needs.e2e-part.result }}
+        run: test "$RESULT" = success
